@@ -45,7 +45,8 @@ pub(crate) fn animals(scope: &Scope, out: &mut Laid) {
 }
 
 /// One beast about to be put down.
-struct Beast { key: Key, of: Thing, at: [f64; 2], own: Key, tract: TractId, wanders: bool, wades: bool, kept: bool }
+struct Beast { key: Key, of: Thing, at: [f64; 2], own: Key, tract: TractId, wanders: bool, wades: bool, /// In which month it is there, for one of a herd that somebody keeps.
+    month: Option<u8> }
 
 /// How high a beast of a height stands that is in the water, where it can be: on the ground, or as deep as it swims.
 fn wading(scope: &Scope, at: [f64; 2], tall_m: f64) -> Option<f64> {
@@ -54,6 +55,7 @@ fn wading(scope: &Scope, at: [f64; 2], tall_m: f64) -> Option<f64> {
 }
 
 fn put(scope: &Scope, b: Beast, out: &mut Laid) {
+    let on = b.month.map_or(On::Always, |month| On::Out { tract: b.tract, month });
     let tall_m = if b.wades { drawn::tall(b.key) as f64 } else { 0.0 };
     // Where its feet are at a spot, if it can be there.
     let stand = |p: [f64; 2]| if b.wades {
@@ -64,7 +66,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
     let Some(at) = stand(b.at) else { return };
     let turn = (unit(b.own, 1) * 8.0) as u8;
     let state = match unit(b.own, 2) { u if b.wanders || u < 0.12 => AnimalState::Walking, u if u < 0.68 => AnimalState::Grazing, _ => AnimalState::Standing };
-    let piece = out.piece(Costume::Beast { key: b.key, male: unit(b.own, 7) < if b.kept { 0.04 } else { 0.3 }, state, tract: b.tract, turn });
+    let piece = out.piece(Costume::Beast { key: b.key, male: unit(b.own, 7) < if b.month.is_some() { 0.04 } else { 0.3 }, state, tract: b.tract, turn });
     let facing = unit(b.own, 3) * maths::TAU;
     if b.wanders {
         // A few steps this way and that, and back again.
@@ -78,12 +80,12 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
         }
         if line.len() > 1 {
             let mover = Mover { pieces: vec![piece], line: Arc::new(line), metres_a_second: 0.25 + 0.35 * unit(b.own, 4) as f32, begins: unit(b.own, 5) as f32, back: true, fades: [false; 2], larger: 1.0, home: Vec::new(), dust: 0.0, of: b.of };
-            return out.roaming.push((mover, if b.kept { On::Out { tract: b.tract } } else { On::Always }));
+            return out.roaming.push((mover, on));
         }
     }
     let size = LARGER * (0.9 + 0.2 * unit(b.own, 6) as f32);
     let placed = Placed { piece, at, turn: facing as f32, size: [size; 3], of: b.of, risen: 1.0, lit: Lit::default(), climbs: 0.0 };
-    if b.kept { out.seasonal.push(Seasonal { placed, on: On::Out { tract: b.tract } }) } else { out.patch.placed.push(placed) }
+    out.seasonal.push(Seasonal { placed, on });
 }
 
 // ---------------------------------------------------------------- kept
@@ -107,32 +109,35 @@ fn kept(scope: &Scope, out: &mut Laid) {
             // Hens and what lives in sheds are not out on the grass, and a hive has no legs.
             if weight < 0.01 || kind.grass < 0.4 || kind.walks_km <= 0.0 { continue; }
             let stands_for = if weight > 0.2 { 5.0 } else { 11.0 };
-            let lots = grazed(plan, on, kind.key, scope.sight.day);
             let here = if weight > 0.2 { 1.0 } else { whole / (whole + rests) };
             let many = *heads as f64 * here / stands_for;
-            let mut left = (many.floor() + (unit(plan.lots[0].key.and(700 + h as u64), 0) < many.fract()) as i32 as f64) as u64;
-            for lot in lots {
-                if left == 0 { break; }
-                let n = left.min(((lot.m2 / 600.0) as u64).clamp(1, 14));
-                left -= n;
-                herd_of(scope, *id, plan, lot.key, lot.middle, (maths::sqrt(lot.m2) * 0.33).min(12.0 + 9.0 * maths::sqrt(n as f64)), n, kind.key, lot.key.and(700 + h as u64), out);
+            let all_of_them = (many.floor() + (unit(plan.lots[0].key.and(700 + h as u64), 0) < many.fract()) as i32 as f64) as u64;
+            // Where they are in each month of the year is known now, and the land is not laid anew because they have gone to the next field.
+            for month in 0..12u8 {
+                let mut left = all_of_them;
+                for lot in grazed(plan, on, kind.key, month) {
+                    if left == 0 { break; }
+                    let n = left.min(((lot.m2 / 600.0) as u64).clamp(1, 14));
+                    left -= n;
+                    herd_of(scope, *id, plan, lot.key, lot.middle, (maths::sqrt(lot.m2) * 0.33).min(12.0 + 9.0 * maths::sqrt(n as f64)), n, kind.key, lot.key.and(700 + h as u64), month, out);
+                }
             }
         }
     }
 }
 
-/// The fields on which the beasts of one kind are this month, the first of them first. A herd is
+/// The fields on which the beasts of one kind are in a month, the first of them first. A herd is
 /// together, in one field or a few of them, and the next month in others: the grass has to rest. A cow
 /// in every field would be nobody's herd.
-pub(crate) fn grazed<'a>(plan: &'a Plan, on: &[Use], kind: Key, day: Day) -> Vec<&'a crate::fields::plan::Lot> {
-    let key = kind.and(day.month().0 as u64);
+pub(crate) fn grazed<'a>(plan: &'a Plan, on: &[Use], kind: Key, month: u8) -> Vec<&'a crate::fields::plan::Lot> {
+    let key = kind.and(month as u64);
     let mut lots: Vec<_> = plan.lots.iter().filter(|l| on.contains(&l.what)).collect();
     lots.sort_by(|a, b| unit(a.key.and(key.0), 0).total_cmp(&unit(b.key.and(key.0), 0)));
     lots
 }
 
 #[allow(clippy::too_many_arguments)]
-fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2], wide: f64, n: u64, kind: Key, key: Key, out: &mut Laid) {
+fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2], wide: f64, n: u64, kind: Key, key: Key, month: u8, out: &mut Laid) {
     for i in 0..n {
         let own = key.and(i);
         // Near each other, but not in rows.
@@ -142,7 +147,7 @@ fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2
         let Some((_, natural)) = scope.natural(at) else { continue };
         if plan.lot(plan.uv(at, natural)).is_none_or(|l| l.key != lot) { continue; }
         let wanders = scope.size == 0 && unit(own, 22) < 0.35;
-        put(scope, Beast { key: kind, of: Thing::Tract(tract), at, own, tract, wanders, wades: false, kept: true }, out);
+        put(scope, Beast { key: kind, of: Thing::Tract(tract), at, own, tract, wanders, wades: false, month: Some(month) }, out);
     }
 }
 
@@ -202,7 +207,7 @@ fn haunts(scope: &Scope, out: &mut Laid) {
                 let wades = ground.water.is_some();
                 if !wades && !scope.is_free(at, 3.0) { continue; }
                 let wanders = scope.size == 0 && unit(own, 22) < 0.5;
-                put(scope, Beast { key: a.key, of: Thing::Animal(id), at, own, tract, wanders, wades, kept: false }, out);
+                put(scope, Beast { key: a.key, of: Thing::Animal(id), at, own, tract, wanders, wades, month: None }, out);
             }
         }
     }

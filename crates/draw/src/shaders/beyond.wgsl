@@ -25,7 +25,10 @@ fn paint(in: Out) -> Drawn {
     let rise = way.y / long;
     // The sky: haze at its foot, a deeper blue higher up.
     let high = scene.haze.rgb * mix(vec3<f32>(0.62, 0.74, 0.92), vec3<f32>(0.35, 0.45, 0.8), scene.sunlight.w);
-    var col = mix(scene.haze.rgb, high, smoothstep(0.0, 0.5, rise));
+    var col = mix(air_toward(way), high, smoothstep(0.0, 0.5, rise));
+    // Over the place where it went down the red goes over into gold and that into the blue of the evening.
+    let toward = max(dot(normalize(way.xz), scene.dusk.xy), 0.0);
+    col = mix(col, vec3<f32>(1.0, 0.72, 0.38), scene.dusk.z * toward * 0.55 * smoothstep(0.0, 0.08, rise) * (1.0 - smoothstep(0.08, 0.42, rise)));
     // As far off as the sky, and so behind whatever stands there. A depth of its own would be
     // one for the whole dot, while the land has one for each quarter of it: from high above, low
     // coasts would lie half under the sea.
@@ -44,7 +47,7 @@ fn paint(in: Out) -> Drawn {
             let along = 1.0 - clamp(-way.y / long, 0.0, 1.0);
             let sea = mix(deep * (1.0 + 0.06 * (s - 0.5) * far), scene.haze.rgb, pow(along, 5.0) * 0.55) * water_at_night();
             let light = scene.sunlight.rgb * scene.sun.y * mix(under_clouds(rel), 1.0, 0.35) + scene.skylight.rgb;
-            col = hazy(sea * light, rel);
+            col = hazy(in_the_dark(sea) * light, rel);
             soft = blur_of(rel);
         } else {
             // Before the cut there is nothing: a dark that lets the face stand out.

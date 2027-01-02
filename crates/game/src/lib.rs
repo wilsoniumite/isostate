@@ -145,7 +145,7 @@ pub enum Order {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum Speed { Slow, Steady, Quick, Fast, AsFastAsItGoes }
+pub enum Speed { Days, Slow, Steady, Quick, Fast, AsFastAsItGoes }
 
 /// How the running stands, for the date and the line under it.
 #[derive(Clone, Debug)]
@@ -290,12 +290,13 @@ impl History {
 }
 
 impl Speed {
-    pub const ALL: [Speed; 5] = [Speed::Slow, Speed::Steady, Speed::Quick, Speed::Fast, Speed::AsFastAsItGoes];
-    /// Seconds in which a year should pass. None: as fast as it goes. At the slowest a month
-    /// takes a quarter of a minute, time enough to watch one works; at the last but one the
+    pub const ALL: [Speed; 6] = [Speed::Days, Speed::Slow, Speed::Steady, Speed::Quick, Speed::Fast, Speed::AsFastAsItGoes];
+    /// Seconds in which a year should pass. None: as fast as it goes. At the slowest one sees
+    /// each day pass, in ten seconds. At the next a month takes a quarter of a minute, time enough to watch one works; at the last but one the
     /// three hundred years fill forty minutes.
     pub fn seconds_a_year(self) -> Option<f32> {
         match self {
+            Speed::Days => Some(3650.0),
             Speed::Slow => Some(180.0),
             Speed::Steady => Some(60.0),
             Speed::Quick => Some(20.0),

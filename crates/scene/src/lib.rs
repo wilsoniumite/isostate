@@ -22,11 +22,17 @@
 //! [`Spot`]. [`Placed::turn`] is such an angle: a piece turned by the angle of a street has
 //! its long side, x, along the street. It is what glam calls a rotation about y.
 //!
-//! # Laid once, dressed often
+//! # What stands, and what the year makes of it
 //!
-//! Most of the work on a patch is finding where everything goes. Months only change the
-//! colour of a field and the leaves of a tree. So a patch is *laid* when something in it
-//! has moved, and *dressed* anew, which is quick, when the month or the weather has.
+//! Most of the work on a patch is finding where everything goes: which field, which tree, which house. So a patch is
+//! *laid* when something in it has moved, and knows nothing of the calendar. All else is told for the whole land at once
+//! ([`Stage::season`]), and the drawing goes evenly from one to the next:
+//!
+//! | | |
+//! |---|---|
+//! | snow, drought, ice, leaves, blossom | one map of the region ([`season::Airs`]), which every dot of the picture looks up |
+//! | what stands on a field, and how high | for each patch a short list, which its ground points into ([`Worn`]) |
+//! | hands at work, stooks, beasts, boats | a patch of their own over that of the land ([`Stage::doings`]) |
 
 pub mod ball;
 mod fields;
@@ -36,6 +42,7 @@ mod inner;
 mod labels;
 pub mod layer;
 mod pick;
+pub mod season;
 mod slice;
 mod stage;
 mod things;
@@ -46,6 +53,7 @@ mod woods;
 pub use ball::Ball;
 pub use drawn::pictures;
 pub use layer::*;
+pub use season::{Airs, Grain, Season};
 pub use things::GIVENS;
 
 use base::*;
@@ -98,6 +106,12 @@ pub struct When {
     pub day: Day,
     /// Share of the year gone, 0 to 1: nought is the first of January.
     pub season: f32,
+    /// The same for the crops. It is another where the years go by too fast for anybody to follow the work in the
+    /// fields: these stand in early summer then, while snow and leaves still come and go.
+    pub fields: f32,
+    /// The season is held still or is another than the day's, though it may fall upon it: then the land wears what a usual year has at
+    /// that time and not what it has today.
+    pub held: bool,
     /// The hour of the day the light is of, 0 to 24. None is the light of an afternoon, as it
     /// is as long as nobody asks for another: a day is too short to be seen at the speed of the
     /// calendar (design page 16).
@@ -118,8 +132,12 @@ pub struct Patch {
     /// in view.
     pub wide_m: f32,
     pub tall_m: [f32; 2],
-    pub weather: Weather,
 }
+
+/// What part of the ground wears just now: a field, or a river that may be dry or under ice. How high it stands, in
+/// metres as drawn on hills of the usual height.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Worn { pub ink: GroundInk, pub high: f32 }
 
 /// A square of the ground, and the patch that is seen in it: all of that patch, or, where a finer one is not
 /// ready yet, a part of a larger one. Such a square is never smaller than an eighth of the side of its patch,
@@ -143,35 +161,6 @@ impl Part {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PatchKey { pub x: i32, pub y: i32, pub detail: Detail, pub size: u8 }
 
-/// Snow and drought over a patch, on a few knots spread evenly over it, row by row from its
-/// north-west corner. Neighbouring patches have the same knots along their edge, and no
-/// edge of a tract shows in them. It lies on ground, roofs and trees alike.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Weather {
-    /// Knots along a side.
-    pub knots: u8,
-    /// 0 bare to 1 covered.
-    pub snow: Vec<f32>,
-    /// 0 green to 1 bleached.
-    pub dry: Vec<f32>,
-}
-
-impl Weather {
-    /// Snow and drought at a share of the way across and down the patch, 0 to 1 each.
-    pub fn at(&self, across: f32, down: f32) -> [f32; 2] {
-        let n = self.knots as usize;
-        if n < 2 || self.snow.len() < n * n || self.dry.len() < n * n { return [0.0, 0.0]; }
-        let (x, y) = (across.clamp(0.0, 1.0) * (n - 1) as f32, down.clamp(0.0, 1.0) * (n - 1) as f32);
-        let (i, j) = ((x as usize).min(n - 2), (y as usize).min(n - 2));
-        let (u, v) = (x - i as f32, y - j as f32);
-        let of = |list: &[f32]| {
-            let at = |i: usize, j: usize| list[j * n + i];
-            (at(i, j) * (1.0 - u) + at(i + 1, j) * u) * (1.0 - v) + (at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u) * v
-        };
-        [of(&self.snow), of(&self.dry)]
-    }
-}
-
 /// Ground, with an ink at each corner of its triangles. `tract` tells the map views
 /// which figure colours it. The corners of a triangle turn left as seen from outside.
 #[derive(Clone, Debug, Default)]
@@ -179,9 +168,14 @@ pub struct GroundMesh {
     pub points: Vec<[f32; 3]>,
     pub faces: Vec<[f32; 3]>,
     pub inks: Vec<GroundInk>,
+    /// Of a patch of the land, in the place of the inks: the number of an ink, or where that goes by the calendar
+    /// [`GroundMesh::WORN`] and the place in the list of what the patch wears ([`Stage::worn`]). With
+    /// [`GroundMesh::LIFTED`] the point stands as high over the ground as that is.
+    pub wears: Vec<u16>,
     /// By point; `u32::MAX` where no tract lies.
     pub tract: Vec<u32>,
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
+    /// Of land seen from so far that no wood has an edge, how much of it is wood ([`GroundMesh::WOODED`]), and its shade.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
     /// shade among its neighbours, 1 to 255 (nought is no field). Of the foot of a hedge one more than the number of
     /// the ink beside it, in which it is lost from afar, and nought. Of water: how deep it is, by
@@ -193,6 +187,11 @@ pub struct GroundMesh {
 }
 
 impl GroundMesh {
+    pub const WORN: u16 = 64;
+    pub const LIFTED: u16 = 1 << 15;
+    /// The first number of the tone of the point is which share of the land there is wood, in 255ths: it lies where [`season::Grain`] is
+    /// less than that.
+    pub const WOODED: u16 = 1 << 14;
     /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
     /// It lies far from any shore.
     pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 255] }
@@ -212,6 +211,8 @@ impl GroundMesh {
 /// shale), 4 blue-grey (slate), 5 white (limestone, chalk, marble), 6 yellow (sandstone and
 /// what is loose), 7 red. The ores and the coal are those on the face of a cut. Masonry is
 /// what walls, quays and footings are laid of, and spoil is a tip that has grown over.
+///
+/// `Shallow` is the sea round the land that was cut out, of which nobody knows the weather.
 ///
 /// New ones go at the end: the drawing knows water, ice and what it blends from afar by their numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -313,12 +314,15 @@ pub struct Stage {
     pub(crate) patches: Vec<Arc<Patch>>,
     pub(crate) parts: Vec<Part>,
     pub(crate) under: Vec<Arc<Patch>>,
+    pub(crate) doings: Vec<Part>,
+    pub(crate) season: Arc<Season>,
+    pub(crate) fields: (u64, f32),
     pub(crate) inside: stage::Inside,
 }
 
 impl Stage {
     pub fn new(kit: Arc<dyn Kit>) -> Stage {
-        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), under: Vec::new(), inside: stage::Inside::new() }
+        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), under: Vec::new(), doings: Vec::new(), season: Arc::new(Season::even(0.0, 0.5)), fields: (0, 0.0), inside: stage::Inside::new() }
     }
     /// A stage with the kit the game comes with, for whoever knows nothing of kits. All of
     /// them share one, so that a shape that lies on the card for one serves the next.
@@ -327,7 +331,7 @@ impl Stage {
         Stage::new(KIT.get_or_init(|| Arc::new(drawn::Drawn)).clone())
     }
     /// A stage on which just these patches stand, for sheets that show pieces and no land.
-    pub fn showing(kit: Arc<dyn Kit>, pieces: Vec<Piece>, patches: Vec<Arc<Patch>>) -> Stage { Stage { pieces, parts: patches.iter().map(Part::whole).collect(), patches, ..Stage::new(kit) } }
+    pub fn showing(kit: Arc<dyn Kit>, pieces: Vec<Piece>, patches: Vec<Arc<Patch>>, season: Season) -> Stage { Stage { pieces, season: Arc::new(season), parts: patches.iter().map(Part::whole).collect(), patches, ..Stage::new(kit) } }
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }
@@ -369,6 +373,17 @@ impl Stage {
     /// of a spot for which there is nothing yet, or only what is too coarse to be told by an eighth, as long as it is
     /// out of view. An eye that turns there sees these until something better lies ready, and never a hole.
     pub fn under(&self) -> &[Arc<Patch>] { &self.under }
+    /// All patches of which anything is seen, the land and what goes on upon it, for whoever looks for a thing.
+    pub fn with_doings(&self) -> impl Iterator<Item = &Arc<Patch>> { self.patches.iter().chain(self.doings.iter().map(|d| &d.patch)) }
+    /// What goes on upon the land in this week and is gone in another, in patches without ground: hands at work, stooks, beasts
+    /// at grass, boats. They come and go by themselves and never make the land anew.
+    pub fn doings(&self) -> &[Part] { &self.doings }
+    /// The weather of the whole land, and how long it takes to come to that from the last.
+    pub fn season(&self) -> &Arc<Season> { &self.season }
+    /// A number that is another when what is worn in the fields is, and how many seconds it takes to come to that.
+    pub fn fields(&self) -> (u64, f32) { self.fields }
+    /// What the fields and rivers of a patch wear. None if nobody knows the patch any more.
+    pub fn worn(&self, patch: &Patch) -> Option<&Arc<Vec<Worn>>> { stage::worn(self, patch) }
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }
     pub fn kit(&self) -> &Arc<dyn Kit> { &self.kit }

@@ -119,7 +119,7 @@ pub(crate) struct Stead {
 }
 
 /// Where trees are felled on a tract, and where somebody minds a flock.
-pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tract: TractId, at: At, key: Key, herd: HerdId } }
+pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tract: TractId, at: At, key: Key, herd: HerdId, month: u8 } }
 
 // ---------------------------------------------------------------- once
 
@@ -279,12 +279,14 @@ fn posts(scope: &Scope, id: TractId, plan: &Plan, free: &dyn Fn([f64; 2], f64) -
     // Small beasts that live on grass have somebody with them; cattle find their way.
     let flock = line.herds.iter().filter(|(h, heads)| *heads >= A_FLOCK - 5.0 && all.herds.get(*h).is_some_and(|k| is_minded(all, k))).max_by(|a, b| a.1.total_cmp(&b.1));
     let kind = flock.and_then(|f| all.herds.get(f.0)).map_or(Key(0), |k| k.key);
-    let field = crate::wild::grazed(plan, &[Use::Pasture, Use::Common], kind, scope.sight.day).first().copied();
-    if let (Some((herd, _)), Some(lot)) = (flock, field) {
+    // The herd is in another field each month, and he with it.
+    for month in 0..12u8 {
+        let field = crate::wild::grazed(plan, &[Use::Pasture, Use::Common], kind, month).first().copied();
+        let (Some((herd, _)), Some(lot)) = (flock, field) else { break };
         let far = (maths::sqrt(lot.m2) * 0.33).min(44.0);
         let angle = unit(lot.key, 90) * maths::TAU;
         let at = [lot.middle[0] + maths::cos(angle) * far, lot.middle[1] + maths::sin(angle) * far];
-        if scope.is_mine(at) && free(at, 3.0) { out.posts.push(Post::Flock { tract: id, at: scope.stand(at, 0.0), key: lot.key, herd: *herd }); }
+        if scope.is_mine(at) && free(at, 3.0) { out.posts.push(Post::Flock { tract: id, at: scope.stand(at, 0.0), key: lot.key, herd: *herd, month }); }
     }
     clearing
 }
@@ -327,7 +329,7 @@ impl Work {
     }
 }
 
-struct Crew<'a> { all: &'a Catalogue, out: Work, rows: BTreeMap<Piece, u32>, first: u32, year: i32, size: u8 }
+struct Crew<'a> { all: &'a Catalogue, out: Work, rows: BTreeMap<Piece, u32>, year: i32, size: u8 }
 
 /// So many of something, when there is half of one now and then: over many places the sum is right.
 fn count(x: f32, luck: f64, most: usize) -> usize { ((x.max(0.0) as f64 + luck) as usize).min(most) }
@@ -370,7 +372,7 @@ impl Crew<'_> {
     fn row(&mut self, what: PieceWhat, turn: u8) -> u32 {
         let piece = Piece { what, turn };
         if let Some(n) = self.rows.get(&piece) { return *n; }
-        let n = self.first + self.out.pieces.len() as u32;
+        let n = self.out.pieces.len() as u32;
         self.out.pieces.push(piece.clone());
         self.rows.insert(piece, n);
         n
@@ -716,7 +718,7 @@ impl Crew<'_> {
 /// Everybody who is out in the fields and yards of a patch on a day.
 pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<TractId, Option<Year>>, snow: &dyn Fn(TractId) -> f32) -> Work {
     let size = laid.patch.key.size;
-    let mut crew = Crew { all: &sight.facts, out: Work::default(), rows: BTreeMap::new(), first: laid.pieces.len() as u32, year: when.day.year(), size };
+    let mut crew = Crew { all: &sight.facts, out: Work::default(), rows: BTreeMap::new(), year: when.day.year(), size };
     if size > SEEN { return crew.out; }
     let board = &sight.board;
     let yard_of = |t: TractId| board.tracts.get(t).and_then(|l| l.market).and_then(|m| board.yards.get(m));
@@ -767,8 +769,8 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
                 let (Some(yard), Some(l)) = (yard_of(*tract), board.afield.get(*tract)) else { continue };
                 if l.felled.0 > 0.01 { crew.fells(*at, *key, *tract, yard.felling.hands * l.felled.0 / yard.felled_ha.max(l.felled).0, when.day); }
             }
-            Post::Flock { tract, at, key, herd } => {
-                if snow(*tract) > 0.4 || !board.tracts.get(*tract).is_some_and(|l| l.herds.iter().any(|h| h.0 == *herd && h.1 >= A_FLOCK)) { continue; }
+            Post::Flock { tract, at, key, herd, month } => {
+                if *month != sight.day.month().0 || snow(*tract) > 0.4 || !board.tracts.get(*tract).is_some_and(|l| l.herds.iter().any(|h| h.0 == *herd && h.1 >= A_FLOCK)) { continue; }
                 crew.put(crew.person(PersonState::Herding), (unit(*key, 91) * 8.0) as u8, *at, (unit(*key, 92) * 6.28) as f32, Thing::Tract(*tract));
             }
         }

@@ -12,6 +12,7 @@
 //! | `eye` | where the eye is; everything is measured from it, so nothing trembles 300 km out |
 //! | `card`, `pipes` | the card, and the programs that run on it (`shaders/`) |
 //! | `inks`, `sun` | the one small set of colours by season, drought and snow; light and shadows |
+//! | `season` | the weather of the whole land, and how it goes from one week to the next |
 //! | `patches`, `making`, `pieces`, `lists` | the land, and all equal pieces of it drawn at once |
 //! | `layers`, `above` | what a map view lays over the ground |
 //! | `face`, `ball` | the cut through the ground; the planet |
@@ -44,6 +45,7 @@ mod patches;
 mod pieces;
 mod pipes;
 mod ready;
+mod season;
 mod shot;
 mod sun;
 mod told;
@@ -101,15 +103,21 @@ pub struct Sun {
     pub warm: f32,
     /// 0 clear air, 1 a day on which the far hills are gone.
     pub haze: f32,
-    /// How hard it rains and how hard it snows in this month at the place looked at, 0 to 1:
-    /// whoever knows the month's weather puts it in ([`Sun::weather`]). Snow that lies on the
-    /// ground is told by the patches.
+    /// How hard it rains and how hard it snows just now at the place looked at, 0 to 1, and how much of the sky is overcast: whoever
+    /// knows the weather of the month puts it in ([`Sun::weather`]). Snow that lies on the ground is told by the stage.
     pub rain: f32,
     pub snow: f32,
+    pub grey: f32,
+    /// How low the sun stands by the hour of the day, 0 to 1 from some way over the edge of the land to under it, and where that is, east
+    /// and south: the sky is red there.
+    pub low: f32,
+    pub sets: [f32; 2],
     /// 0 by day and 1 at night, and between them while it dawns. Lamps are lit as it rises.
     pub dark: f32,
     /// How many of those who sit up by a lamp in the evening are still up, 0 to 1.
     pub up: f32,
+    /// It moves, and shadows go along with it. Else they stay where they are as the eye moves.
+    pub moves: bool,
     /// Degrees north of the line over which the sun stands at the turn of the seasons: the
     /// drawing reads off it how far apart summer and winter are here.
     pub latitude: f32,

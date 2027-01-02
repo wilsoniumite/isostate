@@ -43,7 +43,20 @@ pub struct Mesh {
     pub faces: Vec<[f32; 3]>,
     pub dyes: Vec<Dye>,
     pub corners: Vec<u32>,
+    /// Of a plant that wears all its year at once ([`TreeState::Year`]), an entry for every point: when that is there.
+    /// [`ALWAYS`]; a number below [`IN_LEAF`] for a leaf or a petal, of which those with the lowest come first and go last;
+    /// [`IN_LEAF`] for what stands as long as most of its kind have leaves, and [`OUT_OF_LEAF`] for what stands in its place
+    /// when they have none. Empty for everything else.
+    pub numbers: Vec<u8>,
+    /// How many of its `corners` are blossom, which come first, and how many after them are the plant in leaf. The rest is
+    /// the same plant bare. Nought and nought for everything else.
+    pub stretches: [u32; 2],
 }
+
+/// Entries of [`Mesh::numbers`].
+pub const ALWAYS: u8 = 255;
+pub const IN_LEAF: u8 = 254;
+pub const OUT_OF_LEAF: u8 = 253;
 
 /// What one corner of a face is coloured with. Between the corners of a face one colour runs
 /// over into the next, which is how a wall gets darker toward its foot.
@@ -76,6 +89,9 @@ pub enum Behaves {
     Freezes,
     /// Green all year, and snow stays on it where any other slope as steep would shed it.
     Needles,
+    /// A leaf that falls, and toward which colour it turns before that.
+    TurnsAmber, TurnsRusset, TurnsYellow, TurnsRed,
+    Petal,
 }
 
 /// A colour by name. What it looks like depends on the season, snow and light, and is
@@ -212,7 +228,13 @@ pub enum FieldPart { Hedge, StoneWall, Rails, Wire, Gate, Stook, HayCock, Bale, 
     Beans }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum TreeState { Leaf, Autumn, Bare, Young, Stump, Stack, InFlower }
+pub enum TreeState {
+    Leaf, Autumn, Bare, Young, Stump, Stack, InFlower,
+    /// All that it is in a year, in one mesh ([`Mesh::numbers`]): the drawing looks up what the weather has made of it where
+    /// it stands, and no patch of land is made anew because leaves fall. Does it shed them, and in which month does it
+    /// flower, 0 for January, if it is seen to?
+    Year { sheds: bool, blooms: Option<u8> },
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum AnimalState { Standing, Grazing, Walking, WithYoung, WinterCoat, Flying }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

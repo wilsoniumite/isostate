@@ -17,7 +17,7 @@ use crate::taken::{Taking, marks};
 use base::{Key, key_of};
 use facts::PlantShape;
 use glam::Vec3;
-use kit::{Dye, AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, TreeState};
+use kit::{ALWAYS, AnimalState, Behaves, Detail, Dye, IN_LEAF, Kit, Mesh, OUT_OF_LEAF, Piece, PieceWhat, Plain, TreeState};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -318,6 +318,87 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
         }
     }
     Some(if detail == Detail::Far { on_a_post(out) } else { thinned(out, detail) })
+}
+
+/// A plant with all its year in one mesh ([`TreeState::Year`]): its blossom, the plant in leaf, and the same plant bare. Every tuft of
+/// leaves has a number of its own, so that they come and go bit by bit and not all at one blow.
+pub(crate) fn year(key: Key, shape: PlantShape, tall: u16, hard: bool, [sheds, blooms]: [bool; 2], turn: u8, detail: Detail) -> Mesh {
+    let make = |state, detail| crate::Drawn.make(&Piece { what: PieceWhat::Tree { key, shape, tall, hard, state }, turn }, detail);
+    let is_leaf = |d: Dye| matches!(d, Dye::Own(_, Behaves::Leaf));
+    let leafy = make(TreeState::Leaf, detail);
+    let mut out = Mesh::default();
+    if blooms { add_numbered(&mut out, &blossom(&make, &leafy, detail), &|_| true, ALWAYS, Behaves::Petal); }
+    let petals = out.corners.len() as u32;
+    // Which colour they turn is their kind's own, as in the mesh that is made for the autumn alone (`tree`).
+    let turns = [Behaves::TurnsAmber, Behaves::TurnsRusset, Behaves::TurnsYellow, Behaves::TurnsRed][usize::from(turn) % 4];
+    let falls = leafy.dyes.iter().any(|d| is_leaf(*d));
+    add_numbered(&mut out, &leafy, &is_leaf, if sheds && !falls { IN_LEAF } else { ALWAYS }, if sheds { turns } else { Behaves::Leaf });
+    if !sheds { out.numbers.iter_mut().zip(&out.dyes).for_each(|(n, d)| if is_leaf(*d) { *n = ALWAYS }); }
+    out.stretches = [petals, out.corners.len() as u32 - petals];
+    if sheds { add_numbered(&mut out, &make(TreeState::Bare, detail), &|_| false, if falls { ALWAYS } else { OUT_OF_LEAF }, Behaves::Plain); }
+    out
+}
+
+/// What a plant wears more than its leaves while it flowers.
+fn blossom(make: &dyn Fn(TreeState, Detail) -> Mesh, leafy: &Mesh, detail: Detail) -> Mesh {
+    // Blossom that was drawn comes after all else in the mesh of a plant in flower.
+    let (green, flowers) = (make(TreeState::Leaf, Detail::Near), make(TreeState::InFlower, Detail::Near));
+    let all = |m: &Mesh, of: &dyn Fn(usize) -> bool| {
+        let own: Vec<u32> = (0..m.corners.len() as u32 / 3).filter(|n| of(m.corners[*n as usize * 3] as usize)).collect();
+        let mut out = Mesh::default();
+        add(&mut out, m, &own);
+        out
+    };
+    if flowers.points.len() > green.points.len() { return thinned(all(&flowers, &|p| p >= green.points.len()), detail); }
+    // Elsewhere it lies on the crown, and is that crown in another colour. So that one sees it, it lies a little further out.
+    let flowers = make(TreeState::InFlower, detail);
+    if flowers.points.len() != leafy.points.len() { return Mesh::default(); }
+    let mut out = all(&flowers, &|p| flowers.dyes[p] != leafy.dyes[p]);
+    let n = out.points.len().max(1) as f32;
+    let middle: [f32; 3] = std::array::from_fn(|k| out.points.iter().map(|p| p[k]).sum::<f32>() / n);
+    for p in &mut out.points { for k in 0..3 { p[k] = middle[k] + (p[k] - middle[k]) * 1.035; } }
+    out
+}
+
+/// Takes a shape over into another, and gives each tuft of what `comes` and goes a number, and the same manner to all of it. Where many
+/// faces hang together in one crown each face has a number of its own. All else has the number `rest`.
+fn add_numbered(out: &mut Mesh, m: &Mesh, comes: &dyn Fn(Dye) -> bool, rest: u8, as_what: Behaves) {
+    const A_TUFT: usize = 12;
+    let mut of = vec![rest; m.corners.len() / 3];
+    let mut next = 0u64;
+    let mut number = || { next += 1; (Key(0x1eaf).and(next).0 >> 40) as u32 % u32::from(OUT_OF_LEAF) };
+    for part in parts(m) {
+        let mine: Vec<u32> = part.triangles.into_iter().filter(|t| comes(m.dyes[m.corners[*t as usize * 3] as usize])).collect();
+        if mine.is_empty() { continue; }
+        if mine.len() <= A_TUFT {
+            let n = number() as u8;
+            for t in mine { of[t as usize] = n; }
+            continue;
+        }
+        // The triangles of one face have corners in common, and lie next to one another.
+        let mut last: Option<([u32; 3], u8)> = None;
+        for t in mine {
+            let own: [u32; 3] = std::array::from_fn(|k| m.corners[t as usize * 3 + k]);
+            let n = match last { Some((c, n)) if own.iter().any(|k| c.contains(k)) => n, _ => number() as u8 };
+            of[t as usize] = n;
+            last = Some((own, n));
+        }
+    }
+    let mut mine: BTreeMap<(u32, u8), u32> = BTreeMap::new();
+    for (t, n) in of.into_iter().enumerate() {
+        for i in &m.corners[t * 3..t * 3 + 3] {
+            let k = *mine.entry((*i, n)).or_insert_with(|| {
+                let i = *i as usize;
+                let dye = match m.dyes[i] { Dye::Own(c, _) if comes(m.dyes[i]) => Dye::Own(c, as_what), Dye::Ink(kit::Ink::Blossom) if as_what == Behaves::Petal => Dye::Own([243, 205, 210], as_what), d => d };
+                out.points.push(m.points[i]);
+                out.faces.push(m.faces[i]);
+                out.dyes.push(dye);
+                out.numbers.push(n);
+                out.points.len() as u32 - 1
+            });
+            out.corners.push(k);
+        }
+    }
 }
 
 /// A tree as it is drawn far off: the largest parts of its crown, and one straight post from the ground up into it in the place of trunk

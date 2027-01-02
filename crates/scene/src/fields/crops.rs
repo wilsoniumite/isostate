@@ -43,7 +43,7 @@ pub(crate) fn is_south(t: &Tract) -> bool {
 /// (`game::past`), and in July it would say how much snow lay in the next January.
 pub(crate) fn is_today(sight: &Sight, when: When) -> bool {
     let off = (sight.day.of_year() as f32 / DAYS as f32 - when.season).abs();
-    off.min(1.0 - off) < 0.04 && (sight.board.day.0 - sight.day.0).abs() < 12
+    !when.held && off.min(1.0 - off) < 0.04 && (sight.board.day.0 - sight.day.0).abs() < 12
 }
 
 /// A field on a day: what it is covered with, and how high that stands, in metres as in life.

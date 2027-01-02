@@ -450,6 +450,7 @@ impl State {
         if nearer != 0.0 { run.camera.zoom((nearer * f64::from(seconds) * 1.6).exp(), None); }
         run.stage.hills(self.settings.hills);
         let mut again = run.step(seconds, moves);
+        again |= run.tell_the_time(seconds, [self.settings.seasons, self.settings.days]);
         if let Some(sight) = run.sight.clone() {
             run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
@@ -504,7 +505,7 @@ impl State {
             && run.ready()
         {
             let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
-            return Frame { what: region(run, hills, chosen, true), seconds, air, sheet };
+            return Frame { what: region(run, hills, chosen, true, f64::from(air)), seconds, air, sheet };
         }
         // The land that is gone down to is laid meanwhile.
         let next = self.coming.as_ref().filter(|_| self.at == Where::Loading).and_then(|c| c.land()).map(|run| (&run.stage, run.camera.now, hills));
@@ -536,25 +537,25 @@ impl State {
             let last = *run.pictured.get_or_insert(self.clock - AGAIN_S + 6.0);
             if self.clock - last > AGAIN_S {
                 run.pictured = Some(self.clock);
-                let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, 480, 300);
+                let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, 480, 300);
                 write(&run.player.picture_path(), &png);
             }
         }
         for path in std::mem::take(&mut self.shots.of_view) {
-            let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, 1280, 720);
+            let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, 1280, 720);
             write(&path, &png);
         }
         for path in std::mem::take(&mut self.shots.with_pages) {
             // The pages were laid out in the dots of this screen, so the picture has as many.
             let dots = self.size.map(|s| (s * pages.scale).round() as u32);
-            let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, air, sheet: pages }, dots[0], dots[1]);
+            let png = painter.picture(&Frame { what: region(run, hills, None, true, f64::from(air)), seconds, air, sheet: pages }, dots[0], dots[1]);
             write(&path, &png);
         }
         let film = crate::film::next(&mut self.shots.film, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, wide, high)
         });
         film || maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, wide, high)
         })
     }
 
@@ -594,14 +595,15 @@ fn chosen_on_map(run: &Running) -> Option<Thing> {
 ///
 /// It is the sky of the land round about and not that of one tract. That of the next may be another, and then the light of
 /// the whole picture leaped as the eye went over the line between them.
-pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
+/// `seconds` by the clock on the wall: it rains for a while, and then it is fair.
+pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When, seconds: f64) -> Sun {
     let land = &sight.land;
     let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.hour);
     // The figure of a month is that of its middle.
     let along = (when.season * 12.0 - 0.5).rem_euclid(12.0);
     let (month, share) = (along as usize % 12, along.fract());
     let on = |of: &[f32; 12]| of[month] * (1.0 - share) + of[(month + 1) % 12] * share;
-    let falls = |at: [f64; 2]| land.tract_at(Spot::from_m(at[0], at[1])).and_then(|t| land.tracts.get(t)).map_or([0.0; 2], |t| { let s = sun.weather(on(&t.rain_mm), on(&t.warmth_c)); [s.rain, s.snow] });
+    let falls = |at: [f64; 2]| land.tract_at(Spot::from_m(at[0], at[1])).and_then(|t| land.tracts.get(t)).map_or([0.0, 10.0], |t| [on(&t.rain_mm), on(&t.warmth_c)]);
     // The mean of spots that lie in rows on the land and do not move along with the eye: each counts for nothing when it
     // comes within reach, and for the more the nearer it is.
     let within = |reach: f64| {
@@ -623,18 +625,18 @@ pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
     const WIDE_M: f64 = 16_000.0;
     let steps = ((eye.far * 0.5).clamp(NEAR_M, WIDE_M) / NEAR_M).log2();
     let [a, b] = [steps.floor(), steps.ceil()].map(|s| within(NEAR_M * s.exp2()));
-    let [rain, snow] = [0, 1].map(|k| a[k] + (b[k] - a[k]) * steps.fract() as f32);
-    Sun { rain, snow, ..sun }
+    let [rain_mm, warmth_c] = [0, 1].map(|k| a[k] + (b[k] - a[k]) * steps.fract() as f32);
+    sun.weather(rain_mm, warmth_c, seconds)
 }
 
-fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {
+fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool, clock: f64) -> Shown<'_> {
     let eye = run.camera.now;
     let when = run.light();
     Shown::Region {
         stage: &run.stage,
         eye,
         when,
-        sun: run.sight.as_ref().map_or_else(|| Sun::over(run.game.region.middle.lat, when.season, when.hour), |s| sky(s, &eye, when)),
+        sun: run.sight.as_ref().map_or_else(|| Sun::over(run.game.region.middle.lat, when.season, when.hour), |s| sky(s, &eye, when, clock)),
         hills,
         layers: run.over_the_land(chosen.is_some()),
         // Names are laid by `ui`, over the picture, where they can be clicked.
@@ -880,7 +882,10 @@ impl State {
         let run = if self.at == Where::Game { self.run.as_ref() } else { self.behind.run.as_ref() };
         let Some(run) = run else { return scene::Heard::default() };
         let Some(sight) = &run.sight else { return scene::Heard::default() };
-        run.stage.heard(sight, &run.camera.now)
+        let heard = run.stage.heard(sight, &run.camera.now);
+        // The stage knows the month, and here one knows the hour of it: between two showers nobody hears rain.
+        let rain = sky(sight, &run.camera.now, run.light(), self.clock).rain;
+        scene::Heard { rain: if heard.rain > 0.0 { rain } else { 0.0 }, ..heard }
     }
 
     pub(crate) fn show_at(&mut self, eye: scene::Eye, views: Vec<views::Chosen>, page: Option<Page>, day: Option<Day>) {

@@ -49,7 +49,7 @@ mod wayside;
 mod wheels;
 mod works;
 
-use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, WayPart};
+use kit::{Detail, Kit, Mesh, Piece, PieceWhat, Plain, TreeState, WayPart};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -62,6 +62,7 @@ impl Kit for Drawn {
         let drawn = match &piece.what {
             PieceWhat::House(h) => houses::make(h, turn, detail),
             PieceWhat::Plant(p) => works::make(p, turn, detail),
+            PieceWhat::Tree { key, shape, tall, hard, state: TreeState::Year { sheds, blooms } } => return living::year(*key, *shape, *tall, *hard, [*sheds, blooms.is_some()], turn, detail),
             PieceWhat::Tree { key, shape, tall, state, .. } => living::tree(*key, *shape, *tall, *state, turn, detail),
             PieceWhat::Animal { key, male, state } => beasts::make(*key, *state, turn, detail).or_else(|| living::beast(*key, *male, *state, turn, detail)),
             PieceWhat::Vehicle(v) => boats::make(v, turn, detail).or_else(|| wheels::make(v, turn, detail)).or_else(|| vehicles::make(v, turn, detail)),

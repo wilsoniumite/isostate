@@ -28,8 +28,8 @@ pub(crate) struct Seasonal {
 /// When it stands there.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum On {
-    /// Beasts out at grass: not in deep snow.
-    Out { tract: TractId },
+    /// Beasts out at grass: not in deep snow, and in each month on other fields.
+    Out { tract: TractId, month: u8 },
     /// Flowers, while they are out.
     Blooms { tract: TractId, month: f32 },
     /// Whatever goes on this water, while it is not ice.

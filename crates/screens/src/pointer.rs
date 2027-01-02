@@ -624,7 +624,7 @@ fn town_at(sight: &record::Sight, spot: Spot) -> Option<Spot> {
 fn moving_at(run: &Running, spot: Spot, seconds: f32) -> Option<Follow> {
     let (x, y) = spot.m();
     let mut best: Option<(f64, Follow)> = None;
-    for patch in run.stage.patches() {
+    for patch in run.stage.with_doings() {
         for m in &patch.movers {
             let Some(at) = mover_at(m, patch.from, seconds) else { continue };
             let off = (at[0] - x).hypot(at[1] - y);

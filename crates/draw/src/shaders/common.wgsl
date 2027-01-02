@@ -38,6 +38,9 @@ struct Scene {
     figure_at: array<vec4<f32>, 2>,   // where the maps of the figures lie: corner, side, one dot
     above_at: array<vec4<f32>, 2>,    // the same for heights and hatching
     side: array<Side, 2>,
+    weather_at: vec4<f32>,   // the map of the weather: its corner, east and south; what goes across it in a metre
+    season: vec4<f32>,       // how far what the fields wear next has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up; 1 in the north, -1 in the south
+    dusk: vec4<f32>,         // where the sun sets, east and south; how red it is there, and how strong a rainbow is
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }
@@ -47,6 +50,9 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var<uniform> palette: Palette;
+@group(0) @binding(2) var weather_map: texture_2d_array<f32>;
+@group(0) @binding(3) var evenly: sampler;
+@group(0) @binding(4) var order_of_trees: texture_2d<f32>;
 
 @group(1) @binding(0) var shadows: texture_depth_2d_array;
 @group(1) @binding(1) var beyond: sampler_comparison;
@@ -58,7 +64,26 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 
 @group(3) @binding(0) var<uniform> look: Look;
 
-const SNOW: vec3<f32> = vec3<f32>(0.875, 0.905, 0.945);
+// Snow in the sun: a little blue, and not as white as paper, or no shape is left in it.
+const SNOW: vec3<f32> = vec3<f32>(0.76, 0.82, 0.91);
+
+// ---------------------------------------------------------------- the weather
+
+// What the time of the year has made of the land at a spot (`season.rs` of `scene` says what stands where). First how near to snow it is, at
+// which height, how much there can be, and the drought; then how warm the sea and the lakes are, leaves, and which share of them has
+// turned; then the months since the leaves came, and dust.
+fn weather_at(rel: vec2<f32>, which: i32) -> vec4<f32> {
+    return textureSampleLevel(weather_map, evenly, (rel - scene.weather_at.xy) * scene.weather_at.zw, which, 0.0);
+}
+
+// Snow at a height, 0 to 1, in metres as tall as life.
+fn snow_at(w: vec4<f32>, high: f32) -> f32 { return clamp(w.x + (high - w.y) * scene.season.z, 0.0, 1.0) * w.z; }
+
+// Is something in flower whose month is this? `season.rs` of `scene` has the same sum.
+fn in_flower(month: f32, awake: f32) -> f32 {
+    let off = scene.season.y - month + 6.0;
+    return 1.0 - smoothstep(0.35, 0.65, abs(min(off - floor(off / 12.0) * 12.0 - 6.0, awake - 0.9)));
+}
 
 // ---------------------------------------------------------------- chance and grain
 
@@ -181,6 +206,11 @@ fn under_clouds(rel: vec3<f32>) -> f32 {
     return 1.0 - 0.42 * cloud * scene.sun.w;
 }
 
+// By the light of the moon the eye tells light from dark and hardly one colour from the other, red least of all.
+fn in_the_dark(ink: vec3<f32>) -> vec3<f32> {
+    return mix(ink, vec3<f32>(dot(ink, vec3<f32>(0.16, 0.62, 0.22))) * vec3<f32>(0.92, 0.98, 1.10), 0.72 * scene.sunlight.w);
+}
+
 fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     let facing = dot(n, scene.sun.xyz);
     var sun = 0.0;
@@ -189,7 +219,7 @@ fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
         sun = facing * open * under_clouds(rel);
     }
     let above = mix(scene.bounce.rgb, scene.skylight.rgb, n.y * 0.5 + 0.5);
-    return ink * (scene.sunlight.rgb * sun + above);
+    return in_the_dark(ink) * (scene.sunlight.rgb * sun + above);
 }
 
 // Snow lies on what faces up, and on some things better than on others. What holds more than all of
@@ -202,6 +232,27 @@ fn snowed(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32) -> vec3<f32> {
     return mix(ink, SNOW, snow_on(holds, n, snow));
 }
 
+// Snow on the ground. It does not thin out like a veil but lies in patches that grow together: it stays longest on slopes turned from
+// the sun and in hollows, and is gone first from those that face it. What holds it badly, a yard or a road, has bare tracks.
+fn snowed_ground(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32, rel: vec3<f32>, dot_m: f32) -> vec3<f32> {
+    if (snow <= 0.0) { return ink; }
+    // Measured from the corner of the region and turned, so that no row of them lies along anything, and pushed about, or one sees squares.
+    let a = rel.xz - scene.weather_at.xy;
+    let b = vec2<f32>(a.x * 0.829 + a.y * 0.559, a.y * 0.829 - a.x * 0.559) + vec2<f32>(3.0e5, 3.0e5);
+    let p = b + (vec2<f32>(swell(b / 430.0, 65536.0), swell(b / 430.0 + 91.7, 65536.0)) - 0.5) * 420.0;
+    // Each size of patch is there as long as it is more than some dots.
+    let seen = 1.0 - smoothstep(vec3<f32>(3.0, 9.0, 26.0), vec3<f32>(9.0, 27.0, 80.0), vec3<f32>(dot_m));
+    let drifts = (swell(p / 31.0, 65536.0) - 0.5) * 0.16 * seen.x + (swell(p / 97.0, 65536.0) - 0.5) * 0.24 * seen.y + (swell(p / 310.0, 65536.0) - 0.5) * 0.40 * seen.z;
+    let sunny = n.z * scene.season.w * scene.bounce.w * 0.30;
+    // All of it is covered when there is as much as there can be, and nothing where there is none.
+    let much = snow + (drifts - sunny) * 4.0 * snow * (1.0 - min(snow, 1.0));
+    let soft = 0.16;
+    let lies = smoothstep(0.42 - soft, 0.42 + soft, much) * smoothstep(0.30, 0.62, n.y);
+    let tracks = smoothstep(0.30, 0.70, holds + (swell((scene.fine.xy + rel.xz) / 4.0, 256.0) - 0.5) * 0.9);
+    let on = mix(holds, tracks, 1.0 - smoothstep(0.6, 2.4, dot_m));
+    return mix(ink, SNOW, lies * select(on, 1.0, holds >= 1.0));
+}
+
 // Snow on a slope, lit as if it lay level. A slope turned from the sun is in no shadow but its
 // own, and that one does not count here.
 fn lit_snow(n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
@@ -210,9 +261,16 @@ fn lit_snow(n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     return SNOW * (scene.sunlight.rgb * scene.sun.y * open * under_clouds(rel) + scene.skylight.rgb);
 }
 
+// The colour of the air far off: where the sun goes down it is on fire.
+fn air_toward(rel: vec3<f32>) -> vec3<f32> {
+    if (scene.dusk.z <= 0.0) { return scene.haze.rgb; }
+    let toward = max(dot(normalize(rel.xz + vec2<f32>(1e-4, 0.0)), scene.dusk.xy), 0.0);
+    return mix(scene.haze.rgb, vec3<f32>(1.15, 0.50, 0.20), toward * toward * toward * 0.75 * scene.dusk.z);
+}
+
 fn hazy(col: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     let gone = max(length(rel) - scene.air.w, 0.0) * scene.haze.w;
-    return mix(scene.haze.rgb, col, exp(-gone));
+    return mix(air_toward(rel), col, exp(-gone));
 }
 
 // How far out of focus: below nought nearer, above it further. It travels beside the colour.

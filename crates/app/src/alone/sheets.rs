@@ -7,7 +7,7 @@ use board::Thing;
 use draw::{Frame, Painter, Sheet, Shown, Sun};
 use glam::Vec3;
 use kit::{Detail, Kit, Mesh, Piece};
-use scene::{Eye, GroundInk, GroundMesh, LARGER, Label, Lit, Patch, PatchKey, Placed, Stage, Weather, When};
+use scene::{Eye, GroundInk, GroundMesh, LARGER, Label, Lit, Patch, PatchKey, Placed, Season, Stage, When};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -91,7 +91,7 @@ fn table(page: &Page, turn: f32, air: &Air) -> Patch {
     let side = page.wide.max(page.deep) * 4.0 * LARGER;
     let inset = (side - page.wide * LARGER) / 2.0;
     let points = vec![[0.0, 0.0, 0.0], [side, 0.0, 0.0], [side, 0.0, side], [0.0, 0.0, side]];
-    let ground = GroundMesh { faces: vec![[0.0, 1.0, 0.0]; 4], inks: vec![air.ground; 4], tract: vec![u32::MAX; 4], tone: Vec::new(), corners: vec![0, 3, 1, 1, 3, 2], points };
+    let ground = GroundMesh { faces: vec![[0.0, 1.0, 0.0]; 4], inks: vec![air.ground; 4], tract: vec![u32::MAX; 4], wears: Vec::new(), tone: Vec::new(), corners: vec![0, 3, 1, 1, 3, 2], points };
     let placed = page
         .puts
         .iter()
@@ -107,7 +107,6 @@ fn table(page: &Page, turn: f32, air: &Air) -> Patch {
         smoke: Vec::new(),
         wide_m: side,
         tall_m: [0.0, page.high * LARGER],
-        weather: Weather { knots: 2, snow: vec![air.snow; 4], dry: vec![0.0; 4] },
     }
 }
 
@@ -136,7 +135,7 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
     let mut files = Vec::new();
     for (n, (rows, page)) in sheets.iter().flat_map(|(rows, pages)| pages.iter().map(move |p| (rows, p))).enumerate() {
         let patch = table(page, turn, air);
-        let stage = Stage::showing(kit.clone(), rows.clone(), vec![Arc::new(patch)]);
+        let stage = Stage::showing(kit.clone(), rows.clone(), vec![Arc::new(patch)], Season::even(air.snow, air.season));
         // As much of the table as the page needs, seen from above and before. The front of the
         // table is nearer than its middle, and has to be in the picture from end to end as well.
         let nearer = page.deep * air.tip.cos() / 2.0;
@@ -168,7 +167,7 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
             what: Shown::Region {
                 stage: &stage,
                 eye,
-                when: When { day: Day::FIRST, season: air.season, hour: air.night.then_some(screens::EVENING) },
+                when: When { day: Day::FIRST, season: air.season, fields: air.season, held: true, hour: air.night.then_some(screens::EVENING) },
                 sun: Sun::over(50.0, air.season, air.night.then_some(screens::EVENING)),
                 hills: 1.0,
                 layers: &[],

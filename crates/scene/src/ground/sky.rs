@@ -87,21 +87,6 @@ impl Skies {
     }
 }
 
-/// Snow and drought by tract, blended the same way. These change from day to day.
-pub(crate) fn blend(list: &[([f64; 2], f32, f32)], p: [f64; 2]) -> [f32; 2] {
-    let (mut snow, mut dry, mut all) = (0.0f64, 0.0f64, 0.0f64);
-    for (at, s, d) in list {
-        let (dx, dy) = (at[0] - p[0], at[1] - p[1]);
-        let near = 1.0 - (dx * dx + dy * dy) / (REACH_M * REACH_M);
-        if near <= 0.0 { continue; }
-        let w = near * near;
-        snow += *s as f64 * w;
-        dry += *d as f64 * w;
-        all += w;
-    }
-    if all > 0.0 { [(snow / all) as f32, (dry / all) as f32] } else { [0.0, 0.0] }
-}
-
 /// The family of a rock, by its colour in the facts. See [`crate::GroundInk`].
 pub(crate) fn rock_inks(all: &Catalogue) -> Vec<crate::GroundInk> {
     use crate::GroundInk::*;

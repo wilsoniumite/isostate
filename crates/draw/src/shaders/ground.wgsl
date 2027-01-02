@@ -6,12 +6,16 @@ struct TractRow { left: vec4<f32>, right: vec4<f32>, lines: vec4<f32> }
 @group(2) @binding(0) var<storage, read> slots: array<vec4<f32>>;
 @group(2) @binding(3) var<storage, read> tracts: array<TractRow>;
 
+// First for each patch where its own list begins, and then the lists: what each field of it wears now and next, and how
+// high these stand.
+@group(2) @binding(5) var<storage, read> worn: array<u32>;
+
 struct GroundIn {
     @location(0) at: vec3<f32>,
-    @location(1) up: vec4<f32>,
-    @location(2) inks: vec4<u32>,     // of the three corners of the triangle, and which this is
-    // Snow, drought; of a field which way its rows run and its own shade; of water its depth.
-    @location(3) weather: vec4<f32>,
+    @location(1) up: vec4<f32>,       // and which corner of its triangle this is, 4 more if it is lifted by what stands there, and 8 if it says how much wood there is
+    // What the three corners of the triangle wear: an ink, or a place in the list of its patch. And two more bytes: of a field which
+    // way its rows run and its own shade, of water its depth.
+    @location(2) wears: vec4<u32>,
     @location(4) tract: u32,
     @location(5) slot: u32,
 }
@@ -21,8 +25,28 @@ struct GroundOut {
     @location(0) rel: vec3<f32>,
     @location(1) up: vec3<f32>,
     @location(2) share: vec3<f32>,
-    @location(3) weather: vec4<f32>,
-    @location(4) @interpolate(flat) inks: vec3<u32>,
+    @location(3) tone: vec4<f32>,     // and how high it lies, in metres as tall as life, and which share of it is wood
+    // The inks of the three corners, one upon the other: now, and next.
+    @location(4) @interpolate(flat) inks: vec2<u32>,
+}
+
+// The first number from which on what a corner wears goes by the calendar (`GroundMesh::WORN`).
+const WORN: u32 = 64u;
+
+fn look_up(wears: u32, slot: u32) -> vec4<u32> {
+    if (wears < WORN) { return vec4<u32>(wears, wears, 0u, 0u); }
+    let w = worn[worn[slot] + wears - WORN];
+    return vec4<u32>(w & 0xFFu, (w >> 8u) & 0xFFu, (w >> 16u) & 0xFFu, w >> 24u);
+}
+
+fn corner_of(in: GroundIn) -> u32 { return u32(round(in.up.w * 127.0)); }
+
+// How high a corner lies with what stands on it.
+fn lifted(in: GroundIn) -> vec3<f32> {
+    let corner = corner_of(in);
+    if ((corner & 4u) == 0u) { return in.at; }
+    let w = look_up(in.wears[corner & 3u], in.slot);
+    return in.at + vec3<f32>(0.0, mix(f32(w.z), f32(w.w), scene.season.x) / 64.0, 0.0);
 }
 
 fn place_of(at: vec3<f32>, slot: u32) -> vec3<f32> {
@@ -36,14 +60,20 @@ fn corner_share(k: u32) -> vec3<f32> {
 
 fn stood(in: GroundIn) -> GroundOut {
     var out: GroundOut;
-    let rel = place_of(in.at, in.slot);
+    let at = lifted(in);
+    let rel = place_of(at, in.slot);
     out.spot = look.to_window * vec4<f32>(rel, 1.0);
     out.rel = rel;
     // The land is stretched upward, and what leans leans more.
     out.up = normalize(vec3<f32>(in.up.x, in.up.y / scene.bounce.w, in.up.z) + vec3<f32>(0.0, 1e-5, 0.0));
-    out.share = corner_share(in.inks.w);
-    out.weather = in.weather;
-    out.inks = in.inks.xyz;
+    out.share = corner_share(corner_of(in) & 3u);
+    let first = f32(in.wears.w & 0xFFu) / 255.0;
+    let wooded = (corner_of(in) & 8u) != 0u;
+    out.tone = vec4<f32>(select(first, 0.0, wooded), f32(in.wears.w >> 8u) / 255.0, at.y, select(0.0, first, wooded));
+    let a = look_up(in.wears.x, in.slot);
+    let b = look_up(in.wears.y, in.slot);
+    let c = look_up(in.wears.z, in.slot);
+    out.inks = vec2<u32>(a.x | (b.x << 8u) | (c.x << 16u), a.y | (b.y << 8u) | (c.y << 16u));
     return out;
 }
 
@@ -69,8 +99,8 @@ struct PassingOut {
     @location(0) rel: vec3<f32>,
     @location(1) up: vec3<f32>,
     @location(2) share: vec3<f32>,
-    @location(3) weather: vec4<f32>,
-    @location(4) @interpolate(flat) inks: vec3<u32>,
+    @location(3) tone: vec4<f32>,
+    @location(4) @interpolate(flat) inks: vec2<u32>,
     @location(5) at: vec2<f32>,
     @location(6) @interpolate(flat) slot: u32,
 }
@@ -80,7 +110,7 @@ fn cell_of(in: GroundIn) -> vec2<f32> { return in.at.xz / slots[in.slot].w * CEL
 @vertex
 fn stand_passing(in: GroundIn) -> PassingOut {
     let g = stood(in);
-    return PassingOut(g.spot, g.rel, g.up, g.share, g.weather, g.inks, cell_of(in), in.slot);
+    return PassingOut(g.spot, g.rel, g.up, g.share, g.tone, g.inks, cell_of(in), in.slot);
 }
 
 // ---------------------------------------------------------------- shadows
@@ -90,7 +120,7 @@ struct ShadeOut { @builtin(position) spot: vec4<f32>, @location(0) behind: f32 }
 @vertex
 fn stand_in_sun(in: GroundIn) -> ShadeOut {
     var out: ShadeOut;
-    let rel = place_of(in.at, in.slot);
+    let rel = place_of(lifted(in), in.slot);
     out.spot = look.to_window * vec4<f32>(rel, 1.0);
     out.behind = behind_cut(rel);
     return out;
@@ -106,7 +136,7 @@ struct ShadePassingOut { @builtin(position) spot: vec4<f32>, @location(0) behind
 @vertex
 fn stand_in_sun_passing(in: GroundIn) -> ShadePassingOut {
     var out: ShadePassingOut;
-    let rel = place_of(in.at, in.slot);
+    let rel = place_of(lifted(in), in.slot);
     out.spot = look.to_window * vec4<f32>(rel, 1.0);
     out.behind = behind_cut(rel);
     out.at = cell_of(in);
@@ -159,6 +189,14 @@ fn zone(inks: vec3<u32>, share: vec3<f32>, soft: f32) -> vec3<f32> {
     let most = max(w.x, max(w.y, w.z));
     let k = clamp((w - vec3<f32>(most - soft)) / soft, vec3<f32>(0.0), vec3<f32>(1.0));
     return k / max(k.x + k.y + k.z, 1e-4);
+}
+
+fn three(inks: u32) -> vec3<u32> { return vec3<u32>(inks & 0xFFu, (inks >> 8u) & 0xFFu, (inks >> 16u) & 0xFFu); }
+
+// The ink of a dot, evenly from what it is now to what it is next.
+fn ink_of(inks: vec2<u32>, share: vec3<f32>, soft: f32, dry: f32, far: f32) -> vec4<f32> {
+    if (inks.x == inks.y || scene.season.x >= 1.0) { return zones(three(inks.y), share, soft, dry, far); }
+    return mix(zones(three(inks.x), share, soft, dry, far), zones(three(inks.y), share, soft, dry, far), scene.season.x);
 }
 
 // What ways are made of: setts, earth, gravel, tar and the bed of a railway.
@@ -244,9 +282,16 @@ fn painted(in: GroundOut) -> Painted {
     let n = normalize(in.up);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
     let far = smoothstep(FAR_M.x, FAR_M.y, length(in.rel));
-    var ink = zones(in.inks, in.share, soft, in.weather.y, far);
+    let air = weather_at(in.rel.xz, 0);
+    var ink = ink_of(in.inks, in.share, soft, air.w, far);
     // The foot of a hedge is lost in what lies beside it (`GroundMesh::tone`).
-    if (far > 0.0 && in.weather.w <= 0.0 && in.weather.z > 0.0) { ink = mix(ink, ground_ink(u32(round(in.weather.z * 255.0)) - 1u, in.weather.y), far); }
+    if (far > 0.0 && in.tone.y <= 0.0 && in.tone.x > 0.0) { ink = mix(ink, ground_ink(u32(round(in.tone.x * 255.0)) - 1u, air.w), far); }
+    if (in.tone.w > 0.0) {
+        // A wood lies where the land comes earlier in the order of trees than so much of it is wood. What is smaller than a dot evens out.
+        let first = textureSampleLevel(order_of_trees, evenly, (in.rel.xz - scene.weather_at.xy) * scene.weather_at.zw, 0.0).x;
+        let edge = clamp(dot_m / 900.0, 0.02, 0.35);
+        ink = mix(ink, ground_ink(49u, air.w), smoothstep(-edge, edge, in.tone.w - first));
+    }
     var col = ink.rgb;
 
     // A fine, even grain, the same everywhere, gone before it could flicker.
@@ -258,13 +303,13 @@ fn painted(in: GroundOut) -> Painted {
         col = col * (1.0 + g);
     }
     // A field has a shade of its own beside the next, and rows that run its longer way.
-    if (in.weather.w > 0.0) {
-        let own = in.weather.w - 0.5;
+    if (in.tone.y > 0.0) {
+        let own = in.tone.y - 0.5;
         col = col * vec3<f32>(1.0 + 0.24 * own, 1.0 + 0.07 * own, 1.0 - 0.10 * own);
-        let deep = palette.ground[in.inks.x].dry.w;
+        let deep = mix(palette.ground[in.inks.x & 0xFFu].dry.w, palette.ground[in.inks.y & 0xFFu].dry.w, scene.season.x);
         let plain = 1.0 - smoothstep(1.2, 3.4, dot_m);
         if (deep > 0.0 && plain > 0.0) {
-            let way = in.weather.z * 3.14159265;
+            let way = in.tone.x * 3.14159265;
             // From east round to north, while z runs south. A whole number of rows to the 1024 m
             // after which `p` begins anew, or they would jump whenever the eye goes so far.
             let across = dot(p, round(vec2<f32>(sin(way), cos(way)) * 1024.0 / ROW_M)) / 1024.0;
@@ -276,7 +321,7 @@ fn painted(in: GroundOut) -> Painted {
     }
     // Rain darkens the ground.
     col = col * (1.0 - 0.18 * scene.air.x);
-    col = snowed(col, ink.w, n, in.weather.x);
+    col = snowed_ground(col, ink.w, n, snow_at(air, in.tone.z), in.rel, dot_m);
 
     // What a map view does to the land. It is done to the ground alone, before the light
     // falls on it, so shade stays shade and the hills can still be seen.
@@ -285,7 +330,7 @@ fn painted(in: GroundOut) -> Painted {
         let pale = vec3<f32>(0.80, 0.745, 0.62) * (0.90 + 0.16 * smoothstep(0.1, 0.8, grey));
         col = mix(col, pale, side.land.x);
         // On a relief map lie the water and the ways.
-        let ways = dot(zone(in.inks, in.share, soft), of_a_way(in.inks));
+        let ways = dot(zone(three(in.inks.y), in.share, soft), of_a_way(three(in.inks.y)));
         col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y * (1.0 - ways));
     }
     if (side.land.z > 0.0) {
@@ -371,7 +416,8 @@ fn sign_of(rock: u32, p: vec2<f32>, soft: f32) -> f32 {
 fn paint_face(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    var ink = zones(in.inks, in.share, soft, 0.0, 0.0).rgb;
+    let inks = three(in.inks.y);
+    var ink = zones(inks, in.share, soft, 0.0, 0.0).rgb;
     let place = scene.eye.xyz + in.rel;
     let along = normalize(vec2<f32>(-scene.cut.y, scene.cut.x));
     let at = vec2<f32>(dot(place.xz, along), place.y);
@@ -381,11 +427,11 @@ fn paint_face(in: GroundOut) -> Painted {
     for (var i: i32 = 0; i < 2; i = i + 1) {
         let each = exp2(floor(size) + f32(i));
         let much = select(1.0 - fract(size), fract(size), i == 1);
-        sign = sign + much * sign_of(in.inks.x, at / each, clamp(dot_m / each, 0.004, 0.3));
+        sign = sign + much * sign_of(inks.x, at / each, clamp(dot_m / each, 0.004, 0.3));
     }
     let pale = dot(ink, vec3<f32>(0.3, 0.6, 0.1));
     ink = mix(ink, ink * select(1.9, 0.52, pale > 0.12), sign * 0.62);
-    if (in.inks.x == 22u) { ink = ink * 0.62; }
+    if (inks.x == 22u) { ink = ink * 0.62; }
     let col = ink * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
     var out: Painted;
     out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
@@ -396,12 +442,24 @@ fn paint_face(in: GroundOut) -> Painted {
 @fragment
 fn paint_hollow(in: GroundOut) -> Painted {
     var out: Painted;
-    let ink = zones(in.inks, in.share, 0.02, 0.0, 0.0).rgb;
+    let ink = zones(three(in.inks.y), in.share, 0.02, 0.0, 0.0).rgb;
     out.colour = vec4<f32>(hazy(ink * 0.10 + vec3<f32>(0.018, 0.014, 0.011), in.rel), blur_of(in.rel));
     return out;
 }
 
 // ---------------------------------------------------------------- water
+
+// Ice on a lake and on the sea: along the shore sooner than where it is deep, and first in floes. `water.rs` of `scene` has the same
+// degrees, for the boats.
+fn iced(lake: bool, deep: f32, w: vec4<f32>, rel: vec3<f32>) -> f32 {
+    let at = select(mix(-4.0, -10.0, smoothstep(6.0, 22.0, deep)), -3.3, lake);
+    let warm = select(w.x, w.y, lake) - at;
+    if (warm > 1.2) { return 0.0; }
+    let p = scene.fine.xy + rel.xz;
+    let floes = (swell(p / 64.0, 16.0) + 0.5 * swell(p / 16.0, 64.0)) / 1.5 - 0.5;
+    let far = smoothstep(4000.0, 20000.0, length(rel));
+    return 1.0 - smoothstep(mix(-0.12, -1.0, far), mix(0.12, 1.0, far), warm + floes * 2.2 * (1.0 - far));
+}
 
 // Pale over the shallows, deep blue beyond, a rim of foam, and light that wanders over it.
 @fragment
@@ -421,26 +479,32 @@ fn along_the_wind(p: vec2<f32>, cells: vec2<f32>) -> f32 {
 
 fn watered(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
-    let deep = in.weather.z * in.weather.z * 40.0;
+    let deep = in.tone.x * in.tone.x * 40.0;
     if (behind_cut(in.rel) < 0.0) { discard; }
     let pale = palette.ground[32].now.rgb;
-    let ice = f32(in.inks.x == 36u);
+    let what = three(in.inks.y).x;
+    let was = three(in.inks.x).x;
+    // Only a river wears ice by itself, for each has a cold of its own. It may be dry as well.
+    let river = was == 34u || what == 34u || ((was == 36u || was == 5u) && (what == 36u || what == 5u));
+    let water = weather_at(in.rel.xz, 1);
+    let ice = select(select(iced(what == 35u, deep, water, in.rel), 0.0, what == 32u), mix(f32(was == 36u), f32(what == 36u), scene.season.x), river);
+    let bare = mix(f32(was == 5u), f32(what == 5u), scene.season.x);
     // Toward its mouth a river becomes the sea or the lake that it runs into, by degrees.
-    let river = in.inks.x == 34u;
-    let to_lake = in.weather.w > 0.5;
-    let joins = select(0.0, clamp(select(in.weather.w, in.weather.w - 128.0 / 255.0, to_lake) * 2.0, 0.0, 1.0), river);
-    let own = mix(ground_ink(in.inks.x, 0.0).rgb, palette.ground[select(33u, 35u, to_lake)].now.rgb, joins);
+    let to_lake = in.tone.y > 0.5;
+    let joins = select(0.0, clamp(select(in.tone.y, in.tone.y - 128.0 / 255.0, to_lake) * 2.0, 0.0, 1.0), river);
+    let own = mix(palette.ground[select(select(what, 33u, what == 32u), 34u, river)].now.rgb, palette.ground[select(33u, 35u, to_lake)].now.rgb, joins);
     let runs = f32(river) * (1.0 - joins);
     // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
     var col = mix(pale, own, mix(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
     // Where a ford goes through a river one looks down on its gravel.
     col = mix(col, palette.ground[20].now.rgb * vec3<f32>(1.16, 1.22, 1.14), (1.0 - smoothstep(0.0, 0.04, deep)) * runs * 0.55);
-    col = mix(col, own, ice);
+    col = mix(col, ground_ink(5u, 0.0).rgb, bare);
+    col = mix(col, palette.ground[36].now.rgb, ice);
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
 
     // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
-    let off = in.weather.w * 255.0;
+    let off = in.tone.y * 255.0;
     // Out on open water it is a little darker here and a little paler there, in stretches as long as a town, and that is seen from higher up than all else.
     let wide_water = f32(!river) * smoothstep(60.0, 250.0, off) * (1.0 - ice) * (1.0 - smoothstep(3.0, 9.0, dot_m));
     if (wide_water > 0.0) { col = col * (1.0 + (along_the_wind(p + scene.wind.zw * 2.0, vec2<f32>(4.0, 12.0)) - 0.5) * 0.14 * wide_water); }
@@ -475,10 +539,10 @@ fn watered(in: GroundOut) -> Painted {
     // Seen along the water, it gives back the sky.
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);
     col = mix(col, scene.haze.rgb, pow(along, 5.0) * 0.55);
-    col *= mix(water_at_night(), 1.0, ice);
-    col = snowed(col, ice, n, in.weather.x);
+    col *= mix(water_at_night(), 1.0, max(ice, bare));
+    col = mix(col, snowed_ground(col, 1.0, n, snow_at(weather_at(in.rel.xz, 0), in.tone.z), in.rel, dot_m), max(ice, bare));
     // Shade lies on water more faintly than on land.
-    let shade_now = mix(lit(col, n, in.rel), col * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
+    let shade_now = mix(lit(col, n, in.rel), in_the_dark(col) * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
     var out: Painted;
     out.colour = vec4<f32>(hazy(shade_now, in.rel), blur_of(in.rel));
     return out;

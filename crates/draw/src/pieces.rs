@@ -7,7 +7,7 @@
 use crate::card::Card;
 use crate::pipes::PIECE_BYTES;
 use bytemuck::{Pod, Zeroable};
-use kit::{Detail, Dye, FieldPart, Kit, Mesh, Piece, PieceWhat, State, WayPart};
+use kit::{ALWAYS, Detail, Dye, FieldPart, Kit, Mesh, Piece, PieceWhat, State, TreeState, WayPart};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
@@ -25,10 +25,11 @@ pub(crate) struct Thing {
     /// climbs in one, as tall as life ([`CLIMBS`]).
     pub tip: f32,
     pub more: u32,
+    /// Of a plant that is seen to flower one more than its month; of what moves 1 if it is chosen.
     pub spare: u32,
 }
 pub(crate) const THING_BYTES: u64 = 48;
-/// Marks in `Thing::more`, over its three bytes of snow, drought and chance.
+/// Marks in `Thing::more`, over its byte of chance, which is the third.
 pub(crate) const GROWS_WITH_HILLS: u32 = 1 << 24;
 pub(crate) const SOMEBODY_IN: u32 = 1 << 25;
 /// And from here two for what the rooms are lit with, in the order of [`scene::Lit`].
@@ -173,14 +174,32 @@ impl Measures {
 
 /// A shape on the card.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Shape { pub first: u32, pub corners: u32, pub base: u32, points: u32 }
+pub(crate) struct Shape { pub first: u32, pub corners: u32, pub base: u32, points: u32, /// How many of the corners are blossom, and how many the plant in leaf ([`Mesh::stretches`]).
+    stretches: [u32; 2] }
+
+/// Which parts of a plant that stands there with all its year are drawn: its blossom, the plant in leaf, and the plant bare.
+pub(crate) const PETALS: u8 = 1;
+pub(crate) const LEAFY: u8 = 2;
+pub(crate) const BARE: u8 = 4;
+pub(crate) const ALL: u8 = PETALS | LEAFY | BARE;
+
+impl Shape {
+    /// The shape with no more than it needs, for these parts of it and whatever lies between them. Of everything else all of it.
+    pub fn part(self, wears: u8) -> Shape {
+        let [petals, leafy] = self.stretches;
+        if petals + leafy == 0 { return self; }
+        let from = if wears & PETALS != 0 { 0 } else if wears & LEAFY != 0 { petals } else { petals + leafy };
+        let to = if wears & BARE != 0 { self.corners } else if wears & LEAFY != 0 { petals + leafy } else { petals };
+        Shape { first: self.first + from, corners: to.max(from) - from, ..self }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 enum Made { #[default] Not, Asked, Ready(Shape), Empty }
 
 struct Kept { piece: Piece, shapes: [Made; 3], seen: u64 }
 
-struct Finished { kit: u64, row: u32, detail: usize, points: Vec<u8>, corners: Vec<u32> }
+struct Finished { kit: u64, row: u32, detail: usize, points: Vec<u8>, corners: Vec<u32>, stretches: [u32; 2] }
 
 const DETAILS: [Detail; 3] = [Detail::Near, Detail::Usual, Detail::Far];
 /// No more than so many shapes are being made at once, so that the world gets its share of
@@ -288,7 +307,7 @@ impl Pieces {
             let mesh = kit.make(&piece, DETAILS[detail]);
             let (points, corners) = packed(&mesh);
             // Nobody listens any more once the window is closed.
-            let _ = out.send(Finished { kit: kit_count, row, detail, points, corners });
+            let _ = out.send(Finished { kit: kit_count, row, detail, points, corners, stretches: mesh.stretches });
         });
     }
 
@@ -305,7 +324,7 @@ impl Pieces {
             Made::Empty
         } else {
             match (self.points.put(card, &f.points), self.corners.put(card, bytemuck::cast_slice(&f.corners))) {
-                (Some(base), Some(first)) => Made::Ready(Shape { first, corners: many, base, points: (f.points.len() as u64 / PIECE_BYTES) as u32 }),
+                (Some(base), Some(first)) => Made::Ready(Shape { first, corners: many, base, points: (f.points.len() as u64 / PIECE_BYTES) as u32, stretches: f.stretches }),
                 _ => Made::Empty,
             }
         };
@@ -338,8 +357,8 @@ impl Pieces {
 /// order of [`kit::Behaves`]. `pieces.wgsl` knows the same number.
 const OWN: u8 = 128;
 
-/// Twenty bytes a corner: where it is, which way it faces, its ink or how it behaves, and its
-/// own colour if it has one.
+/// Twenty bytes a corner: where it is, which way it faces, its ink or how it behaves, its
+/// own colour if it has one, and when it is there.
 fn packed(mesh: &Mesh) -> (Vec<u8>, Vec<u32>) {
     let mut points = Vec::with_capacity(mesh.points.len() * PIECE_BYTES as usize);
     for (i, p) in mesh.points.iter().enumerate() {
@@ -350,7 +369,7 @@ fn packed(mesh: &Mesh) -> (Vec<u8>, Vec<u32>) {
         };
         points.extend_from_slice(bytemuck::bytes_of(p));
         points.extend(face.map(|v| snorm(v) as u8));
-        points.extend([which, r, g, b, 255]);
+        points.extend([which, r, g, b, mesh.numbers.get(i).copied().unwrap_or(ALWAYS)]);
     }
     let last = mesh.points.len() as u32;
     let whole = mesh.corners.len() / 3 * 3;
@@ -400,6 +419,10 @@ pub(crate) fn never_rests(piece: &Piece) -> bool {
 
 /// People and single plants: the first to go on a slow computer.
 pub(crate) fn is_tree(piece: &Piece) -> bool { matches!(&piece.what, PieceWhat::Tree { .. }) }
+/// Of a plant that stands there with all its year: does it shed its leaves, and in which month does it flower?
+pub(crate) fn year(piece: &Piece) -> Option<(bool, Option<u8>)> {
+    if let PieceWhat::Tree { state: TreeState::Year { sheds, blooms }, .. } = piece.what { Some((sheds, blooms)) } else { None }
+}
 pub(crate) fn is_fence(piece: &Piece) -> bool {
     matches!(&piece.what, PieceWhat::Field(FieldPart::Hedge | FieldPart::StoneWall | FieldPart::Rails | FieldPart::Wire | FieldPart::Gate))
 }

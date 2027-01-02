@@ -93,7 +93,7 @@ pub fn between(from: &Ball, to: &Ball, share: f32) -> Option<Ball> {
             points: all(&a.points, &b.points),
             faces: all(&a.faces, &b.faces),
             inks: near.0.mesh.inks.clone(),
-            tone: Vec::new(),
+            wears: Vec::new(), tone: Vec::new(),
             corners: a.corners.clone(),
         },
         colours: all(&from.colours, &to.colours),
@@ -114,6 +114,6 @@ fn draw(state: &state::State, layer: BallLayer, heights: f32, flat: bool, month:
     let net = shape::spread(state.net, flat);
     let (points, faces) = shape::raise(state, &net, heights, flat);
     let (colours, inks) = layers::paint(state, &net, layer, month);
-    let mesh = GroundMesh { tract: vec![u32::MAX; points.len()], points, faces, inks, tone: Vec::new(), corners: net.corners.clone() };
+    let mesh = GroundMesh { tract: vec![u32::MAX; points.len()], points, faces, inks, wears: Vec::new(), tone: Vec::new(), corners: net.corners.clone() };
     Ball { mesh, colours, rivers: streams::rivers(state, layer, heights, flat), ..empty }
 }

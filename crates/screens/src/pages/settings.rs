@@ -48,6 +48,8 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         El::Rule,
         heading(st.w("settings.time")),
         row(8.0, vec![label("settings.speed"), choices("settings.speed", crate::SPEEDS.iter().map(|(v, _)| (st.w(&format!("speed.{v}")), set("speed", v), s.speed == *v)).collect())]),
+        choose("seasons", "settings.seasons", yes(s.seasons), &["no", "yes"]),
+        choose("days", "settings.days", yes(s.days), &["no", "yes"]),
         El::Rule,
         heading(st.w("settings.sound")),
     ];

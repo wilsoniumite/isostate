@@ -7,13 +7,16 @@ use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use kit::{Detail, Kit, Piece};
-use scene::{GroundMesh, LARGER, Lit, Mover, Patch, Weather};
+use scene::{GroundMesh, LARGER, Lit, Mover, Patch};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
-pub(crate) struct GroundPoint { at: [f32; 3], up: [i8; 4], inks: [u8; 4], weather: [u8; 4], tract: u32 }
+pub(crate) struct GroundPoint { at: [f32; 3], /// And which corner it is, with [`LIFTS`] if it goes up with what stands there, and [`WOODED`] if its tone says how much wood there is.
+    up: [i8; 4], wears: [u16; 3], tone: [u8; 2], tract: u32 }
+const LIFTS: u8 = 4;
+const WOODED: u8 = 8;
 
 /// Equal pieces in one corner of a patch, which are seen or left out together.
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +34,10 @@ pub(crate) struct Group {
     pub small_life: bool,
     /// In which quarter of the patch across and down, row by row.
     pub quarter: u8,
+    /// Of plants that stand there with all their year: do they shed their leaves, and the month in which they flower.
+    pub year: Option<(bool, Option<u8>)>,
+    /// Which parts of them are there in these weeks ([`pieces::Shape::part`]).
+    pub wears: u8,
 }
 
 /// Something that moves, with the sums that say where it is.
@@ -73,32 +80,37 @@ pub(crate) struct Ready {
 
 /// Light on the ground round a lamp.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3] }
+pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], /// It is what shines out of windows, for whoever is too far off to see those.
+    pub windows: bool }
 
 /// On a thread of its own: works out everything about a patch that does not need the card.
 pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measures: &Measures) -> Ready {
     let wide = patch.wide_m.max(1.0);
     let mut ground = Ground::default();
-    ground.lay(&patch.ground, &patch.weather, wide);
-    ground.hem(&patch.ground, &patch.weather, wide);
+    ground.lay(&patch.ground);
+    ground.hem(&patch.ground, wide);
     let land = ground.corners.len() as u32;
-    ground.lay(&patch.water, &patch.weather, wide);
+    ground.lay(&patch.water);
 
     let sizes: Vec<pieces::Measure> = used(&patch, rows.len()).into_iter().map(|used| if used.1 { measures.of(kit, &rows[used.0]) } else { Default::default() }).collect();
     let (things, groups, owners) = arrange(&patch, rows, &sizes, wide);
-    let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes, &patch.weather, wide)).collect();
-    // A patch that is seen from afar has no lamps of its own. There one house in so many has the light of a lamp at its
-    // door, as large as the house is drawn, so that a town does not go dark along the line where the patch begins.
+    let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes)).collect();
+    // From further off no window can be told any more, and a patch that is seen from afar has no lamps of its own. There one house in so
+    // many has the light of a lamp over its roof, as large as the house is drawn, so that a town does not go dark.
     const HOUSES_A_LAMP: u32 = 4;
+    const WINDOWS_M: f32 = 4.5;
     let from_afar = patch.key.detail == Detail::Far;
     let pools = patch
         .placed
         .iter()
         .filter_map(|p| {
             let piece = rows.get(p.piece as usize)?;
-            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink }); }
-            let (w, ink) = pieces::lamp_light(match p.lit { Lit::Candles => return None, Lit::Oil => 0, Lit::Gas => 1, Lit::Electric => 2 });
-            (from_afar && p.risen >= 1.0 && pieces::is_lived_in(piece) && chance_at(p.at).is_multiple_of(HOUSES_A_LAMP)).then_some(Pool { at: p.at, wide: w * p.size[0], ink })
+            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, windows: false }); }
+            if !(p.risen >= 1.0 && pieces::is_lived_in(piece) && chance_at(p.at).is_multiple_of(HOUSES_A_LAMP)) { return None; }
+            // Behind the windows of a town that has only candles there is a little light as well, and far up one sees that somebody lives there. What
+            // shines is the house: by electric light it is brighter and whiter, and no larger.
+            let ink = match p.lit { Lit::Candles => [0.95, 0.58, 0.27], Lit::Oil => pieces::lamp_light(0).1, Lit::Gas => pieces::lamp_light(1).1, Lit::Electric => pieces::lamp_light(2).1 };
+            Some(Pool { at: p.at, wide: WINDOWS_M * p.size[0], ink, windows: !from_afar })
         })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
@@ -113,9 +125,6 @@ fn used(patch: &Patch, rows: usize) -> Vec<(usize, bool)> {
     }
     out
 }
-
-fn byte(share: f32) -> u32 { (share.clamp(0.0, 1.0) * 255.0) as u32 }
-fn sky(weather: &Weather, at: [f32; 3], wide: f32) -> [u32; 2] { weather.at(at[0] / wide, at[2] / wide).map(byte) }
 
 /// Chance that belongs to a place, so that a house keeps its shade when its patch is made anew.
 pub(crate) fn chance_at(at: [f32; 3]) -> u32 {
@@ -150,7 +159,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let at = Vec3::from_array(p.at);
         if last != Some((row, cell)) {
             last = Some((row, cell));
-            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, looks: 0.0, small_life: pieces::is_small_life(&rows[row as usize]), quarter: cell as u8 });
+            groups.push(Group { row, first: things.len() as u32, many: 0, middle: at, round: 0.0, own: 0.0, looks: 0.0, small_life: pieces::is_small_life(&rows[row as usize]), quarter: cell as u8, year: pieces::year(&rows[row as usize]), wears: pieces::ALL });
         }
         if let Some(g) = groups.last_mut() {
             g.many += 1;
@@ -158,8 +167,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
             g.own = g.own.max(own);
             g.looks = g.looks.max(looks);
         }
-        let [snow, dry] = sky(&patch.weather, p.at, wide);
-        let mut more = snow | dry << 8 | chance_at(p.at) << 16;
+        let mut more = chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
         if p.climbs != 0.0 { more |= if pieces::is_fence(&rows[row as usize]) { CLIMBS_ALONG } else { CLIMBS }; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
@@ -167,7 +175,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
         let k = |v: f32| ((v / wide * SQUARES as f32) as usize).min(SQUARES - 1);
         owners.push((p.of, things.len() as u32, (k(p.at[2]) * SQUARES + k(p.at[0])) as u8));
-        things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: p.climbs, more, spare: 0 });
+        things.push(Thing { at: p.at, turn: p.turn, size: p.size, top, slot: 0, tip: p.climbs, more, spare: pieces::year(&rows[row as usize]).and_then(|y| y.1).map_or(0, |m| m as u32 + 1) });
     }
     for g in &mut groups {
         let own = &things[g.first as usize..(g.first + g.many) as usize];
@@ -181,7 +189,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
 }
 
 impl Going {
-    fn of(m: &Mover, rows: &[Piece], sizes: &[pieces::Measure], weather: &Weather, wide: f32) -> Option<Going> {
+    fn of(m: &Mover, rows: &[Piece], sizes: &[pieces::Measure]) -> Option<Going> {
         let mut sums = Vec::with_capacity(m.line.len());
         let mut long = 0.0;
         for (n, p) in m.line.iter().enumerate() {
@@ -190,7 +198,6 @@ impl Going {
         }
         let used: Vec<u32> = m.pieces.iter().copied().filter(|r| (*r as usize) < rows.len()).collect();
         if long <= 1.0 || used.is_empty() { return None; }
-        let [snow, dry] = sky(weather, m.line[m.line.len() / 2], wide);
         Some(Going {
             longs: used.iter().map(|r| sizes[*r as usize].long * LARGER * m.larger).collect(),
             home: if m.home.len() == used.len() && m.home.iter().all(|r| (*r as usize) < rows.len()) { m.home.clone() } else { Vec::new() },
@@ -204,7 +211,7 @@ impl Going {
             fades: m.fades,
             dust: m.dust,
             // A carriage carries its own light, brighter than a candle and fainter than a street.
-            more: snow | dry << 8 | chance_at(m.line[0]) << 16 | SOMEBODY_IN | (Lit::Gas as u32) << LIT_BY,
+            more: chance_at(m.line[0]) << 16 | SOMEBODY_IN | (Lit::Gas as u32) << LIT_BY,
             of: m.of,
         })
     }
@@ -275,10 +282,10 @@ impl Going {
 #[derive(Default)]
 pub(crate) struct Ground { points: Vec<GroundPoint>, pub corners: Vec<u32> }
 
-/// Ground that has no weather, such as the face of a cut.
+/// Ground that belongs to no patch, such as the face of a cut.
 pub(crate) fn lay_plain(mesh: &GroundMesh) -> Ground {
     let mut out = Ground::default();
-    out.lay(mesh, &Weather::default(), 1.0);
+    out.lay(mesh);
     out
 }
 
@@ -290,41 +297,44 @@ impl Ground {
         self.corners.extend(other.corners.into_iter().map(|c| c + first));
     }
 
-    fn point(mesh: &GroundMesh, weather: &Weather, wide: f32, n: usize, inks: [u8; 3], corner: u8) -> GroundPoint {
-        let at = mesh.points[n];
+    fn point(mesh: &GroundMesh, n: usize, wears: [u16; 3], corner: u8) -> GroundPoint {
         let face = mesh.faces.get(n).copied().unwrap_or([0.0, 1.0, 0.0]);
-        let [snow, dry] = sky(weather, at, wide);
-        let tone = mesh.tone.get(n).copied().unwrap_or_default();
+        let is = |mark: u16, as_this: u8| if mesh.wears.get(n).is_some_and(|w| w & mark != 0) { as_this } else { 0 };
         GroundPoint {
-            at,
-            up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), 0],
-            inks: [inks[0], inks[1], inks[2], corner],
-            weather: [snow as u8, dry as u8, tone[0], tone[1]],
+            at: mesh.points[n],
+            up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), (corner | is(GroundMesh::LIFTED, LIFTS) | is(GroundMesh::WOODED, WOODED)) as i8],
+            wears,
+            tone: mesh.tone.get(n).copied().unwrap_or_default(),
             tract: mesh.tract.get(n).copied().unwrap_or(u32::MAX),
         }
     }
 
-    /// Triangles of one ink share their corners. Where inks meet, each corner has to know
+    /// What a point wears: its ink, or the place in the list of its patch.
+    fn wear(mesh: &GroundMesh, n: usize) -> u16 {
+        mesh.wears.get(n).map_or_else(|| mesh.inks.get(n).copied().unwrap_or_default() as u16, |w| w & !(GroundMesh::LIFTED | GroundMesh::WOODED))
+    }
+
+    /// Triangles that wear one thing share their corners. Where two meet, each corner has to know
     /// the other two, so such a triangle gets three of its own.
-    fn lay(&mut self, mesh: &GroundMesh, weather: &Weather, wide: f32) {
+    fn lay(&mut self, mesh: &GroundMesh) {
         let mut mine = vec![u32::MAX; mesh.points.len()];
         self.corners.reserve(mesh.corners.len());
         for t in mesh.corners.chunks_exact(3) {
             let t = [t[0] as usize, t[1] as usize, t[2] as usize];
             if t.iter().any(|n| *n >= mesh.points.len()) { continue; }
-            let inks = t.map(|n| mesh.inks.get(n).copied().unwrap_or_default() as u8);
-            if inks[0] == inks[1] && inks[1] == inks[2] {
+            let wears = t.map(|n| Self::wear(mesh, n));
+            if wears[0] == wears[1] && wears[1] == wears[2] {
                 for n in t {
                     if mine[n] == u32::MAX {
                         mine[n] = self.points.len() as u32;
-                        self.points.push(Self::point(mesh, weather, wide, n, inks, 0));
+                        self.points.push(Self::point(mesh, n, wears, 0));
                     }
                     self.corners.push(mine[n]);
                 }
             } else {
                 for (k, n) in t.into_iter().enumerate() {
                     self.corners.push(self.points.len() as u32);
-                    self.points.push(Self::point(mesh, weather, wide, n, inks, k as u8));
+                    self.points.push(Self::point(mesh, n, wears, k as u8));
                 }
             }
         }
@@ -333,7 +343,7 @@ impl Ground {
     /// Lets the ground hang down a little along the edge of the patch. A near patch and a far
     /// one do not follow the land equally closely, and through the cracks between them one
     /// would see the sea.
-    fn hem(&mut self, mesh: &GroundMesh, weather: &Weather, wide: f32) {
+    fn hem(&mut self, mesh: &GroundMesh, wide: f32) {
         let near = 0.02 + wide * 1e-6;
         let edge = |n: usize| {
             let [x, _, z] = mesh.points[n];
@@ -346,10 +356,10 @@ impl Ground {
                 if a.max(b) >= mesh.points.len() { continue; }
                 let (ea, eb) = (edge(a), edge(b));
                 if !(0..4).any(|i| ea[i] && eb[i]) { continue; }
-                let inks = [a, b, b].map(|n| mesh.inks.get(n).copied().unwrap_or_default() as u8);
+                let wears = [a, b, b].map(|n| Self::wear(mesh, n));
                 let first = self.points.len() as u32;
                 for (n, corner, low) in [(a, 0, false), (b, 1, false), (b, 1, true), (a, 0, true)] {
-                    let mut p = Self::point(mesh, weather, wide, n, inks, corner);
+                    let mut p = Self::point(mesh, n, wears, corner);
                     if low { p.at[1] -= down; }
                     self.points.push(p);
                 }

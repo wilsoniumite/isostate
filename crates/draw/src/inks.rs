@@ -66,11 +66,11 @@ fn ground(ink: GroundInk) -> Shades {
         Mown => rows(alive(0xB0BA7A, 0xB5CB7B, 0xBBCB7C, 0xB4BD78, 0xCFC582), 0.04),
         Meadow => alive(0x9DB676, 0x97CB6C, 0x92C567, 0xA0BA6E, 0xC4BF7A),
         Garden => alive(0x95AC6A, 0x86C05E, 0x7FB858, 0x98AE61, 0xB2B26E),
-        Yard => bare(0xD5C6A7, 0.8),
-        // Where people walk and drive the snow is trodden into grey slush.
-        Paving => bare(0xDDCFB5, 0.42),
-        Dirt => bare(0xE4D0A3, 0.45),
-        Gravel => bare(0xC9BDA6, 0.45),
+        Yard => bare(0xD5C6A7, 0.95),
+        // Where people walk and drive the snow is trodden down in tracks, the more of them the more go there.
+        Paving => bare(0xDDCFB5, 0.62),
+        Dirt => bare(0xE4D0A3, 0.72),
+        Gravel => bare(0xC9BDA6, 0.60),
         // A road that is used does not stay white.
         Tar => bare(0x96959A, 0.2),
         Ballast => bare(0x756A60, 0.4),
