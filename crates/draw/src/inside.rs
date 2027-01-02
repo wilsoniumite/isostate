@@ -56,7 +56,7 @@ pub(crate) struct FinishRow { pub dots: [f32; 4], pub outline: [f32; 4], pub mor
 pub(crate) struct FallRow { pub middle: [f32; 4], pub slid: [f32; 4], pub way: [f32; 4] }
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
-pub(crate) struct PoolRow { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub spare: f32 }
+pub(crate) struct PoolRow { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub shines: f32 }
 
 /// The card, its programs and what lies on it.
 pub(crate) struct Inside {

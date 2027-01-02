@@ -267,7 +267,8 @@ impl Inside {
             let (corner, wide) = (o.corner(view), o.patch.wide_m.max(1.0));
             for p in &o.pools {
                 // Over its roof, or nobody who looks down would see it.
-                let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + if p.windows || o.patch.key.size > 2 { p.wide * 2.0 } else { 0.25 }, p.at[2]);
+                let shines = p.windows || o.patch.key.size > 2;
+                let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + if shines { p.wide * 2.0 } else { 0.25 }, p.at[2]);
                 // The further off, the darker is all between the lights, and they shine the more.
                 let far = ((at.length() - 1200.0) / 1800.0).clamp(0.0, 1.0);
                 let seen = if p.windows { far * 3.0 } else { 1.0 + 2.0 * far };
@@ -277,7 +278,7 @@ impl Inside {
                 let dots = p.wide * view.dots_a_metre(at.length());
                 if dots < 0.08 { continue; }
                 let larger = (LEAST_LIGHT / dots).max(1.0);
-                rows.push(PoolRow { at: at.to_array(), wide: p.wide * larger, ink: p.ink.map(|v| to_light(v) * bright * much / larger.sqrt()), spare: 0.0 });
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide * larger, ink: p.ink.map(|v| to_light(v) * bright * much / larger.sqrt()), shines: if shines { 1.0 } else { 0.0 } });
             }
         }
         self.pools.write(&self.card, bytemuck::cast_slice(&rows));

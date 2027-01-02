@@ -98,6 +98,7 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
     // From further off no window can be told any more, and a patch that is seen from afar has no lamps of its own. There one house in so
     // many has the light of a lamp over its roof, as large as the house is drawn, so that a town does not go dark.
     const HOUSES_A_LAMP: u32 = 4;
+    const WINDOWS_M: f32 = 4.5;
     let from_afar = patch.key.detail == Detail::Far;
     let pools = patch
         .placed
@@ -106,9 +107,10 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
             let piece = rows.get(p.piece as usize)?;
             if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, windows: false }); }
             if !(p.risen >= 1.0 && pieces::is_lived_in(piece) && chance_at(p.at).is_multiple_of(HOUSES_A_LAMP)) { return None; }
-            // Behind the windows of a town that has only candles there is a little light as well, and far up one sees that somebody lives there.
-            let (w, ink) = match p.lit { Lit::Candles => (4.5, [0.95, 0.58, 0.27]), Lit::Oil => pieces::lamp_light(0), Lit::Gas => pieces::lamp_light(1), Lit::Electric => pieces::lamp_light(2) };
-            Some(Pool { at: [p.at[0], p.at[1], p.at[2]], wide: w * p.size[0], ink, windows: !from_afar })
+            // Behind the windows of a town that has only candles there is a little light as well, and far up one sees that somebody lives there. What
+            // shines is the house: by electric light it is brighter and whiter, and no larger.
+            let ink = match p.lit { Lit::Candles => [0.95, 0.58, 0.27], Lit::Oil => pieces::lamp_light(0).1, Lit::Gas => pieces::lamp_light(1).1, Lit::Electric => pieces::lamp_light(2).1 };
+            Some(Pool { at: p.at, wide: WINDOWS_M * p.size[0], ink, windows: !from_afar })
         })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
