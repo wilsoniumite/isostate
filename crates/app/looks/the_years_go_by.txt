@@ -1,35 +1,46 @@
-# Does the land change evenly while the years go by? A film at each speed but the slowest, over the largest town from near by and from
-# afar. No patch may be told from its neighbour in it:
+# Does the land change evenly while the years go by, and is at each speed told what can be seen at it? A film at each of them, over the
+# largest town from near by or from afar. No patch may be told from its neighbour in it:
 #   iso-run view --game GAME --size 1280,720 --script crates/app/looks/the_years_go_by.txt --out FOLDER/
-#   python tools/jumps.py FOLDER/fastest FOLDER/fastest_far FOLDER/quick FOLDER/steady
-# It lives some years on, so give it a copy of the game.
+#   python tools/jumps.py FOLDER/days FOLDER/steady FOLDER/quick FOLDER/fastest FOLDER/fastest_far
+# A busy computer does not keep the speed that is asked of it, and the land tells what can be told at the pace that is kept. So these look at
+# the past, which only has to be fetched, and the game has to have lived from September 1750 to the end of 1752. While one film is written
+# down the days would go on, so each begins on a day of its own.
 at largest 2500
-key minus; key minus; key minus; key minus; key minus
-key plus; key plus; key plus; key plus; key plus
-shot before
+key down; key down; key down; key down; key down; key down
+look 1750-09-15
+roll days bare
 key space
-wait 1
-roll fastest bare
-wait 8
+wait 22
 roll off
-at largest 15000
-wait 2
-roll fastest_far bare
-wait 8
-roll off
-key minus; key minus
-wait 2
-at largest 2500
-wait 2
-roll quick bare
-wait 8
-roll off
-key minus
-wait 2
+key space
+key up; key up
+look 1750-09-15
 roll steady bare
-wait 8
-roll steady_far bare
-at largest 15000
-wait 8
+key space
+wait 14
 roll off
 key space
+key up
+at largest 15000
+look 1750-09-15
+roll quick bare
+key space
+wait 12
+roll off
+key space
+key up; key up
+look 1750-09-15
+roll fastest_far bare
+key space
+wait 6
+roll off
+key space
+at largest 2500
+look 1750-09-15
+roll fastest bare
+key space
+wait 5
+# Who stops the clock sees the season that it is.
+key space
+wait 5
+roll off
