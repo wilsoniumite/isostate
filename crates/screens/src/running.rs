@@ -298,7 +298,8 @@ impl Running {
     /// Asks for another day to look at, once.
     pub fn look_at(&mut self, day: Option<Day>) {
         let day = day.filter(|d| *d < self.standing.day);
-        if self.asked_day == day && (day.is_some() || self.standing.looking_at.is_none()) { return; }
+        // If the past has run on since, it is turned back to the same day again.
+        if self.asked_day == day && self.standing.looking_at == day { return; }
         self.asked_day = day;
         self.player.order(Order::LookAt(day));
     }
