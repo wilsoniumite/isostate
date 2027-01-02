@@ -70,6 +70,8 @@ pub(crate) struct Life {
     due: Instant,
     /// When the last one was, for the pace that is really kept.
     last: Option<Instant>,
+    /// How many days that pace was taken from, since the clock was started or another speed was chosen.
+    timed: u32,
     /// Lived on since the day was kept, and when that was.
     pub moved: bool,
     kept: Instant,
@@ -85,7 +87,7 @@ impl Waiting for Telling<'_> {
 
 /// The whole life of the thread. `left` is the day a kept game was left on.
 pub(crate) fn live(inside: Arc<Inside>, left: Option<Day>) {
-    let mut life = Life { inside, line: None, doing: Doing::Rest, again: None, resume: None, due: now(), last: None, moved: false, kept: now() };
+    let mut life = Life { inside, line: None, doing: Doing::Rest, again: None, resume: None, due: now(), last: None, timed: 0, moved: false, kept: now() };
     life.wake(left);
     while !life.inside.is_ending() {
         life.hear();
@@ -225,10 +227,11 @@ impl Life {
         if self.due + LATE < now { self.due = now; }
     }
 
-    /// The next day counts from now.
+    /// The next day counts from now, and the pace as well: that of another speed says nothing of this one.
     pub(crate) fn start_the_clock(&mut self) {
         self.due = now();
         self.last = None;
+        self.timed = 0;
     }
 
     /// One day more of the present.
@@ -336,13 +339,15 @@ impl Life {
         }
     }
 
-    /// Seconds that a year takes, smoothed over some weeks.
+    /// Seconds that a year takes: the mean of the first days, and from then on smoothed over some weeks.
     fn measure_the_pace(&mut self) {
         let now = now();
         if let Some(last) = self.last.replace(now) {
             let a_year = (now - last).as_secs_f32() * calendar::DAYS_IN_YEAR as f32;
             let mut s = lock(&self.inside.standing);
-            s.seconds_a_year = if s.seconds_a_year > 0.0 { s.seconds_a_year * 0.95 + a_year * 0.05 } else { a_year };
+            self.timed += 1;
+            let counts = (1.0 / self.timed as f32).max(0.05);
+            s.seconds_a_year = s.seconds_a_year * (1.0 - counts) + a_year * counts;
         }
     }
 
