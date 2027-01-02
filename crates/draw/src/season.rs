@@ -76,7 +76,11 @@ impl Dress {
         // After a long picture it goes on from where it was, and does not leap.
         let gone = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
-        let weather = self.change(card, layouts, stage.season(), gone, at_once);
+        // If the next one is there already this one hurries: it came while the years ran slower.
+        const HURRIES: f32 = 3.0;
+        let of = |waits: bool| if waits { gone * HURRIES } else { gone };
+        let weather = self.change(card, layouts, stage.season(), of(!Arc::ptr_eq(stage.season(), &self.to)), at_once);
+        let gone = of(stage.fields().0 != self.fields.0);
         let whole = |over_s: f32| at_once || over_s <= 0.0;
         self.worn = if whole(self.fields.1) { 1.0 } else { (self.worn + gone / self.fields.1).min(1.0) };
         let fields = stage.fields().0 != self.fields.0 && (self.worn >= 1.0);

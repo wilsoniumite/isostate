@@ -137,8 +137,10 @@ impl Track {
         if !self.another || self.busy { return false; }
         (self.another, self.busy) = (false, true);
         let gone = self.begun.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f32());
-        // Of two that come close upon one another after a long wait the second would leap, so each goes half by the one before.
-        self.over_s = Some(if leaps { LEAPS_S } else { self.over_s.map_or(gone, |o| (o + gone) / 2.0).clamp(CHANGES_S[0].max(days as f32 * A_DAY_S), CHANGES_S[1]) });
+        // By how long the last ones were apart. A wait says nothing of it: after a pause the first week would come as slowly as the pause was long, and
+        // all after it would have to wait for that. And of two that come close upon one another the second would leap.
+        let last = self.over_s.unwrap_or(LEAPS_S / 2.0);
+        self.over_s = Some(if leaps { LEAPS_S } else { ((last + gone.min(last * 2.5)) / 2.0).clamp(CHANGES_S[0].max(days as f32 * A_DAY_S), CHANGES_S[1]) });
         true
     }
 }
