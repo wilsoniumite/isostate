@@ -4,23 +4,27 @@
 #   python tools/jumps.py FOLDER/days FOLDER/steady FOLDER/quick FOLDER/fastest FOLDER/fastest_far
 # A busy computer does not keep the speed that is asked of it, and the land tells what can be told at the pace that is kept. So these look at
 # the past, which only has to be fetched, and the game has to have lived from September 1750 to the end of 1752. While one film is written
-# down the days would go on, so each begins on a day of its own.
+# down the days would go on, so each begins on a day of its own. The waits give the world time to hear of a pause and of another speed.
 at largest 2500
-key down; key down; key down; key down; key down; key down
+key down; wait 1; key down; wait 1; key down; wait 1; key down; wait 1; key down; wait 1; key down; wait 1
 look 1750-09-15
 roll days bare
 key space
 wait 22
 roll off
 key space
-key up; key up
+wait 3
+key up; wait 1; key up
+wait 1
 look 1750-09-15
 roll steady bare
 key space
 wait 14
 roll off
 key space
+wait 3
 key up
+wait 1
 at largest 15000
 look 1750-09-15
 roll quick bare
@@ -28,18 +32,21 @@ key space
 wait 12
 roll off
 key space
-key up; key up
+wait 3
+key up; wait 1; key up
+wait 1
 look 1750-09-15
 roll fastest_far bare
 key space
-wait 6
+wait 4
 roll off
 key space
+wait 3
 at largest 2500
 look 1750-09-15
 roll fastest bare
 key space
-wait 5
+wait 4
 # Who stops the clock sees the season that it is.
 key space
 wait 5
