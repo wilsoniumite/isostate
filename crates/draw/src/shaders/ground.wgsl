@@ -542,7 +542,7 @@ fn watered(in: GroundOut) -> Painted {
     col *= mix(water_at_night(), 1.0, max(ice, bare));
     col = mix(col, snowed_ground(col, 1.0, n, snow_at(weather_at(in.rel.xz, 0), in.tone.z), in.rel, dot_m), max(ice, bare));
     // Shade lies on water more faintly than on land.
-    let shade_now = mix(lit(col, n, in.rel), col * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
+    let shade_now = mix(lit(col, n, in.rel), in_the_dark(col) * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
     var out: Painted;
     out.colour = vec4<f32>(hazy(shade_now, in.rel), blur_of(in.rel));
     return out;

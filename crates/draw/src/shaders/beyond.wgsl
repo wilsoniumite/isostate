@@ -39,7 +39,7 @@ fn paint(in: Out) -> Drawn {
         let t = down / -way.y;
         let rel = way * t;
         if (behind_cut(rel) >= 0.0) {
-            let deep = in_the_dark(palette.ground[33].now.rgb);
+            let deep = palette.ground[33].now.rgb;
             // A slow broad swell, so that the open sea is not one flat colour.
             let far = 1.0 - smoothstep(40.0, 200.0, scene.eye.w / 1000.0);
             let s = swell(scene.wind.xy * 0.5 + rel.xz / 10400.0, 32.0);
@@ -47,7 +47,7 @@ fn paint(in: Out) -> Drawn {
             let along = 1.0 - clamp(-way.y / long, 0.0, 1.0);
             let sea = mix(deep * (1.0 + 0.06 * (s - 0.5) * far), scene.haze.rgb, pow(along, 5.0) * 0.55) * water_at_night();
             let light = scene.sunlight.rgb * scene.sun.y * mix(under_clouds(rel), 1.0, 0.35) + scene.skylight.rgb;
-            col = hazy(sea * light, rel);
+            col = hazy(in_the_dark(sea) * light, rel);
             soft = blur_of(rel);
         } else {
             // Before the cut there is nothing: a dark that lets the face stand out.
